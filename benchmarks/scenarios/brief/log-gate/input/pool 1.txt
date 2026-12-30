@@ -1,0 +1,4 @@
+WARN invalid
+ERROR offline
+error retry
+ERROR failed

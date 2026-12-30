@@ -63,6 +63,8 @@ class Case:
         extra = sorted(path for path in (self.directory / "more").glob("*") if path.is_dir())
         if self.group in WORKFLOW_GROUPS and not extra:
             raise ValueError(f"{self.directory} needs a second input set")
+        if self.group == "brief" and len(extra) < 2:
+            raise ValueError(f"{self.directory} needs at least three input sets")
         return [self.directory, *extra]
 
 
@@ -151,6 +153,8 @@ def prepare(directory, compiler, name, case):
                 flags = ["--experimental-arguments"]
             elif case.group in WORKFLOW_GROUPS:
                 flags = ["--experimental-await", "--experimental-pair"]
+            elif case.group == "brief":
+                flags = ["--experimental-await", "--experimental-pair", "--experimental-arguments"]
             else:
                 flags = ["--experimental-await"] if case.directory or variant == "extended" else []
             run("dotnet", compiler, source, output, *flags)
@@ -205,7 +209,7 @@ def verify_fixture(binary, cli, name, case, temp, fixture):
                 shutil.copytree(inputs, cwd, dirs_exist_ok=True)
         if variant == "auto":
             result = run("dotnet", cli, "run", case.script)
-        elif case.group in ARGUMENT_GROUPS + MANY_GROUPS:
+        elif case.group in ARGUMENT_GROUPS + MANY_GROUPS + ("brief",):
             env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
             env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                        GIT_CEILING_DIRECTORIES=str(cwd.parent))
@@ -280,6 +284,20 @@ def shared_import_comparison(cases, rows, count):
     return results
 
 
+def authoring_comparison(rows, count):
+    sources = [values for key, values in rows.items() if key.startswith("brief.")]
+    if not sources:
+        return {}
+    roles = json.loads(read(HERE / "briefs/roles.json"))
+    common = read(HERE / "briefs/tasks.md")
+    result = {}
+    for arm in VARIANTS:
+        prompt = count(common + "\n\n" + roles[arm])
+        code = sum(row[arm] for row in sources)
+        result[arm] = {"brief_and_role": prompt, "source": code, "combined": prompt + code}
+    return result
+
+
 def report(cases, output):
     results = {}
     fixtures = sum(len(case.fixtures()) for case in cases.values())
@@ -312,6 +330,15 @@ def report(cases, output):
                          f"{median['standalone']:+.2f}% | {median['library']:+.2f}% | "
                          f"{stats['wins']} | {stats['shortest_tokens']} |")
             print(name, group, stats["n"], median)
+        authoring = authoring_comparison(rows, count)
+        if authoring:
+            results[name]["authoring"] = authoring
+            lines.extend(["", "### Independent submissions", "",
+                          "One shared brief plus one role per author. These are document tokens only.",
+                          "The comparison excludes tools, conversation history, API references and reasoning.", "",
+                          "| Variant | Brief and role | Source | Combined |", "|---|---:|---:|---:|"])
+            for arm, values in authoring.items():
+                lines.append(f"| {arm} | {values['brief_and_role']} | {values['source']} | {values['combined']} |")
         imports = shared_import_comparison(cases, rows, count)
         if imports:
             results[name]["shared_imports"] = imports

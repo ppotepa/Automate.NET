@@ -1,0 +1,10 @@
+using static Automate.NET.Hosting.AutomateJson;
+
+parallel (approved, deployed) := (ReadAsync<Release[]>("approved.json"), ReadAsync<Release[]>("deployed.json"));
+var newer = from live in deployed
+            join target in approved on live.Name equals target.Name
+            where Version.Parse(live.Version) > Version.Parse(target.Version)
+            select live.Name;
+var names = newer.Order(StringComparer.Ordinal).ToArray();
+await WriteAsync("rollback.json", names);
+Console.WriteLine($"Rollback: {names.Length}");

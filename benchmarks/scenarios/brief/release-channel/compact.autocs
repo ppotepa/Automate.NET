@@ -1,0 +1,12 @@
+const string config = "release settings.ini";
+enabled := $git config --file $config --bool --get release.enabled;
+if (!bool.Parse(enabled))
+{
+    Console.WriteLine("Disabled");
+    return;
+}
+
+branch := $git config --file $config --get release.branch;
+var full = "refs/heads/" + branch;
+canonical := $git check-ref-format --normalize $full;
+Console.WriteLine(canonical);

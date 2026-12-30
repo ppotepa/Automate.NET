@@ -128,6 +128,25 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run.shared_import_comparison({"one": case}, rows, len)
 
+    def test_independent_submissions_count_one_brief_per_author(self):
+        examples = {"brief.first": dict.fromkeys(run.VARIANTS, 10), "brief.second": dict.fromkeys(run.VARIANTS, 13)}
+        unrelated = {"other": dict.fromkeys(run.VARIANTS, 900)}
+        self.assertEqual(run.authoring_comparison(unrelated, len), {})
+        with patch.object(run, "read", side_effect=['{"standalone":"a","library":"bb","compact":"ccc"}', "test"]):
+            authors = run.authoring_comparison(examples | unrelated, len)
+        self.assertEqual(authors["compact"], {"brief_and_role": 9, "source": 23, "combined": 32})
+        self.assertEqual(authors["library"]["combined"], 31)
+        self.assertEqual(authors["standalone"]["combined"], 30)
+
+    def test_ordered_git_helper_is_shared_and_not_part_of_the_bcl_source(self):
+        for case in run.load_cases(["many", "manycheck"]).values():
+            with self.subTest(path=case.directory):
+                self.assertIn("MapAsync", case.library_setup)
+                self.assertIn("ct, args(item)", case.library_setup)
+                for variant in ["library", "compact"]:
+                    self.assertIn(case.library_setup, case.source(variant))
+                self.assertNotIn(case.library_setup, case.source("standalone"))
+
 
 if __name__ == "__main__":
     unittest.main()

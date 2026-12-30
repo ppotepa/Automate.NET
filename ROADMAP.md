@@ -153,11 +153,21 @@ The uncompiled proposal saved an estimated 6.70% and 6.19% on `o200k_base` and 7
 
 ### Cycle 13 — independent implementations
 
-- [ ] 37. Freeze one [task brief](benchmarks/briefs/tasks.md), [three roles](benchmarks/briefs/roles.json) and three input sets per task before comparing solutions.
-- [ ] 38. Assign one author per role with no access to the other submissions during implementation. Check the first submissions before giving feedback, and record any repairs.
-- [ ] 39. Verify the resulting 100 programs, compare token counts across both encodings and distinguish source size from total authoring cost.
+- [x] 37. Freeze one [task brief](benchmarks/briefs/tasks.md), [three roles](benchmarks/briefs/roles.json) and three input sets per task before comparing solutions.
+- [x] 38. Assign one author per role with no access to the other submissions during implementation. Check the first submissions before giving feedback, and record any repairs.
+- [x] 39. Verify the resulting 100 programs, compare token counts across both encodings and distinguish source size from total authoring cost.
 
 The three tasks cover data reconciliation, bounded log processing and local Git configuration. Give each author the same brief plus the assigned role and the relevant API reference. Permit ordinary C# in the extended arm. Compare authored source and separately the cost of the common brief plus role text. The authors have prior experience in this repository. A fixed assignment per role confounds author and language effects. This descriptive exercise cannot measure whole-session token use or establish a causal advantage.
+
+All nine first submissions passed three input sets each on Windows and Linux with no repairs. The three roles used 489, 332 and 323 source tokens on `o200k_base` (standalone, library and extended). Including the specified brief and role text gave 982, 849 and 857. The extended author used more tokens than the library author on two tasks and saved 24.56% on release configuration. Across all 100 tasks and 114 input sets, median savings reached 14.32% over standalone C# and 2.94% over the helper baseline. The `cl100k_base` cross-check yielded 11.98% and 3.03%.
+
+### Cycle 14 — check the cost of adopting the extension
+
+- [ ] 40. Distinguish the default project grammar from CLI experiments and count shared setup only once per distinct helper.
+- [ ] 41. Compare the same set of tasks with concise C# alternatives, including BCL calls where those are shorter. Preserve the prior source-only comparison.
+- [ ] 42. Verify the default grammar on ordinary C# and check package behavior and both tokenizers on Windows and Linux.
+
+The hypothesis is that a project with an existing library will see a smaller improvement than a comparison with independent standalone programs. Keep the primary median and publish totals separately. Distinguish the best available implementations selected after measurement from an actual selection strategy.
 
 ## Status legend
 

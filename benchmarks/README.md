@@ -106,6 +106,21 @@ qualified call. The report also counts the C# body without the per-file
 import and shows the one-time cost of a global import separately. Use the
 body comparison to decide whether the syntax pays off in a larger project.
 
+## Independent implementations
+
+The `brief` group uses [one assignment](briefs/tasks.md) and
+[three roles](briefs/roles.json). Each author wrote all three programs for
+one role in a separate checkout without viewing the test inputs or other
+submissions. The extended arm could use all three standalone compiler flags.
+The first submissions were frozen before compilation. All nine passed three
+input sets each on Windows and Linux without repairs.
+
+Run `--group brief` to check the submissions. The separate authoring table
+counts the assignment and the corresponding role text once per author,
+plus the source of the three programs. It does not measure total agent cost.
+The participants already knew this project and each role had a different
+author. These tasks illustrate the effect of implementation choices.
+
 ## Measuring project builds
 
 After packing the solution to a clean local feed, run this in PowerShell 7

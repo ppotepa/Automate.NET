@@ -1,0 +1,3 @@
+node A.txt = 0
+node-B.txt = 0
+PASS
