@@ -21,31 +21,49 @@ Each cycle has three independently verifiable changes. Start with one use case a
 
 ### Cycle 1 — establish the baseline
 
-- [ ] 01. Record the direction, cadence and acceptance criteria here.
-- [ ] 02. Reproduce the original twelve C# and Automate.NET comparisons with the current language.
-- [ ] 03. Automate correctness checks and token reporting for both tokenizers.
+- [x] 01. Record the direction, cadence and acceptance criteria here.
+- [x] 02. Reproduce the original twelve C# and Automate.NET comparisons with the current language.
+- [x] 03. Automate correctness checks and token reporting for both tokenizers.
 
 ### Cycle 2 — expose operations to C#
 
-- [ ] 04. Share process execution between the interpreter and compiled programs.
-- [ ] 05. Expose a C# API for capturing trimmed process output and reporting failures.
-- [ ] 06. Verify argument boundaries, cancellation, policy and compatibility with existing scripts.
+- [x] 04. Share process execution between the interpreter and compiled programs.
+- [x] 05. Expose a C# API for capturing trimmed process output and reporting failures.
+- [x] 06. Verify argument boundaries, cancellation, policy and compatibility with existing scripts.
 
 ### Cycle 3 — run the first extended C# program
 
-- [ ] 07. Preserve ordinary C# through the compiler, including comments, strings and inactive code.
-- [ ] 08. Translate the experimental process binding to an awaited call with distinct arguments.
-- [ ] 09. Build and run a .NET project containing `.autocs` files and map diagnostics to source.
+- [x] 07. Preserve ordinary C# through the compiler, including comments, strings and inactive code.
+- [x] 08. Translate the experimental process binding to an awaited call with distinct arguments.
+- [x] 09. Build and run a .NET project containing `.autocs` files and map diagnostics to source.
 
 ### Cycle 4 — decide what earns a place in the language
 
-- [ ] 10. Run a port of the repository report alongside its C# equivalent.
-- [ ] 11. Expand the corpus to at least 30 runnable tasks.
-- [ ] 12. Report the measured gain and decide which syntax to retain, revise or retire.
+- [x] 10. Run a port of the repository report alongside its C# equivalent.
+- [x] 11. Expand the corpus to at least 30 runnable tasks.
+- [x] 12. Report the measured gain and decide which syntax to retain, revise or retire.
 
 Measure authored source with `o200k_base` and cross-check with `cl100k_base`. Compare standalone idiomatic C#, C# with reusable helpers and extended C# on the same inputs, outputs and failure semantics. Report shared setup separately. Count unchanged tasks in the overall result. For a syntax decision use the median per-task percentage saved against the library variant on at least three representative tasks in its category. A median below 10%, any correctness regression, or misleading diagnostics keeps a shortcut experimental. The portfolio goals of 40–60% against standalone C# and 20–30% against helpers are hypotheses.
 
 Before a release, verify the full build, tests, examples and packages on both Windows and Linux. A locally passing run only confirms its own environment.
+
+### Cycle 4 review — keep the binding experimental
+
+The [comparison suite](benchmarks/README.md) at `b572d59` verified 30 tasks on Windows, including 12 comparisons with the existing script language. The nine process tasks use the new binding. The other 21 use ordinary C# unchanged. Figures below are median savings in authored source across tasks.
+
+| Corpus | Tokenizer | vs standalone C# | vs C# with helpers |
+| --- | --- | ---: | ---: |
+| All 30 tasks | Both | 0% | 0% |
+| 9 process tasks | `o200k_base` | 73.36% | 5.00% |
+| 9 process tasks | `cl100k_base` | 73.08% | 5.08% |
+
+Most of the gain comes from reusing process handling. The six-command report saved 12 tokens over 118 with helpers on `o200k_base`, while the single branch query grew from 15 to 18. The binding misses the 10% category threshold. Keep it opt-in and retain the C# API. These figures do not measure the cost of an entire agent session.
+
+### Cycle 5 — next three experiments
+
+- [ ] 13. Compare typed JSON reads, writes and validation on local fixtures, including malformed input and missing files.
+- [ ] 14. Compare typed HTTP requests on deterministic local responses, including failure and cancellation.
+- [ ] 15. Measure each candidate against reusable helpers on at least three tasks per category. Publish the decision before adding syntax to the supported surface.
 
 ## Status legend
 
