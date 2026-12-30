@@ -31,7 +31,9 @@ public sealed class ParallelBindingTests
         Assert.That(Translate(actual), Is.EqualTo(actual));
         var options = CSharpParseOptions.Default.WithPreprocessorSymbols("ENABLED");
         Assert.That(CSharpSyntaxTree.ParseText(actual, options).GetDiagnostics(), Is.Empty);
-        Assert.That(ProcessBindings.Translate(input), Is.EqualTo(input));
+        var error = Assert.Throws<BindingSyntaxException>(() => ProcessBindings.Translate(input, ["ENABLED"]));
+        Assert.That(error!.Message, Does.Contain("--experimental-pair"));
+        Assert.That(error.Line, Is.EqualTo(2));
     }
 
     [TestCase("parallel (first, second) := (Do(), Other(), TooMany());")]
@@ -45,6 +47,15 @@ public sealed class ParallelBindingTests
     {
         var error = Assert.Throws<BindingSyntaxException>(() => Translate("// before\n" + source));
         Assert.That(error!.Line, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void Disabled_pairs_require_an_explicit_option_instead_of_emitting_invalid_CSharp()
+    {
+        const string code = "parallel (left, right) := (Read(), Write());";
+        var error = Assert.Throws<BindingSyntaxException>(() => ProcessBindings.Translate(code));
+        Assert.That(error!.Column, Is.EqualTo(1));
+        Assert.That(error.Message, Does.Contain("--experimental-pair"));
     }
 
     [Test]

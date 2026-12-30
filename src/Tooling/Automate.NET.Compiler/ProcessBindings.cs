@@ -35,10 +35,18 @@ public static class ProcessBindings
         SourceText text = SourceText.From(source);
         var changes = new List<TextChange>();
         var options = CSharpParseOptions.Default.WithPreprocessorSymbols(defines ?? []);
-        int consumed = 0;
-        foreach (SyntaxToken token in SyntaxFactory.ParseTokens(source, options: options))
+        // Roslyn 4.14's token cursor can skip a whole recognized binding while keeping
+        // #if state. Lexing process arguments as C# can misread #42 as a directive
+        // or a quoted executable as the start of an interpolated string.
+#pragma warning disable RSEXPERIMENTAL003
+        using var parser = SyntaxFactory.CreateTokenParser(text, options);
+#pragma warning restore RSEXPERIMENTAL003
+        while (true)
         {
-            if (!token.IsKind(SyntaxKind.IdentifierToken) || token.SpanStart < consumed)
+            SyntaxToken token = parser.ParseNextToken().Token;
+            if (token.IsKind(SyntaxKind.EndOfFileToken))
+                break;
+            if (!token.IsKind(SyntaxKind.IdentifierToken))
                 continue;
 
             TextLine line = text.Lines.GetLineFromPosition(token.SpanStart);
@@ -47,12 +55,12 @@ public static class ProcessBindings
 
             int position = token.Span.End;
             SkipSpace(source, ref position, line.End);
-            if (experiments.HasFlag(BindingExperiments.Pair) && token.Text == "parallel" && position < line.End && source[position] == '(')
+            if (token.Text == "parallel" && position < line.End && source[position] == '(')
             {
-                if (TryPair(source, line, token, position, options) is TextChange pair)
+                if (TryPair(source, line, token, position, options, experiments.HasFlag(BindingExperiments.Pair)) is TextChange pair)
                 {
                     changes.Add(pair);
-                    consumed = line.End;
+                    parser.SkipForwardTo(line.EndIncludingLineBreak);
                 }
                 continue;
             }
@@ -64,7 +72,7 @@ public static class ProcessBindings
             changes.Add(experiments.HasFlag(BindingExperiments.Await) && position < line.End && source[position] != '$'
                 ? ParseAwait(source, line, token, position, options)
                 : ParseBinding(source, line, token, position, experiments.HasFlag(BindingExperiments.Arguments)));
-            consumed = line.End;
+            parser.SkipForwardTo(line.EndIncludingLineBreak);
         }
         return changes.Count == 0 ? source : text.WithChanges(changes).ToString();
     }
@@ -94,7 +102,8 @@ public static class ProcessBindings
             $"var {name.Text} = await ({rhs[..end]})");
     }
 
-    private static TextChange? TryPair(string source, TextLine line, SyntaxToken start, int position, CSharpParseOptions options)
+    private static TextChange? TryPair(string source, TextLine line, SyntaxToken start, int position,
+        CSharpParseOptions options, bool enabled)
     {
         // Never reserve a C# identifier. Only a tuple followed by := selects this experiment.
         var left = SyntaxFactory.ParseExpression(source[position..line.End], options: options, consumeFullText: false);
@@ -102,6 +111,9 @@ public static class ProcessBindings
         SkipSpace(source, ref position, line.End);
         if (!source.AsSpan(position, line.End - position).StartsWith(":=", StringComparison.Ordinal))
             return null;
+        if (!enabled)
+            throw new BindingSyntaxException(line.LineNumber + 1, start.SpanStart - line.Start + 1,
+                "Parallel bindings require --experimental-pair in the standalone compiler.");
 
         if (left is not TupleExpressionSyntax names || left.ContainsDiagnostics || names.Arguments.Count != 2 ||
             names.Arguments.Any(a => a.NameColon is not null || a.Expression is not IdentifierNameSyntax))

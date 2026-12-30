@@ -4,7 +4,7 @@
 
 Automate.NET uses short English sentences to work with files, JSON, HTTP, processes and collections. Write a workflow in a `.auto` file and use the CLI to check its types, see which .NET operations it calls and review the capabilities it needs.
 
-Already writing C#? Try the [experimental C# extension](#experimental-c-extension) in a trusted .NET 8 project. The [benchmarks](benchmarks/README.md) compare it with standalone C# and reusable helpers.
+Already writing C#? Keep your existing `.cs` files, use the [shared .NET libraries](docs/AUTOCS.md#typed-libraries) or try [process bindings](#experimental-c-extension) in a trusted .NET 8 project. See [how much source they save](#how-much-source-does-the-extension-save).
 
 [Quick start](#quick-start) · [Compare with C#](#read-json-in-automatenet-and-c) · [Examples](#projects-and-examples) · [Embed the engine](#embed-the-engine-in-c) · [Documentation](docs/README.md)
 
@@ -148,7 +148,28 @@ Console.WriteLine($"{branch} {head}");
 
 Each binding declares a local string, awaits the process and trims its standard output. A nonzero exit throws. Ordinary C# handles the rest. The build translates `.autocs` files to C# before compilation. It leaves `.cs` files untouched.
 
+The same program in ordinary C# uses the hosting library directly.
+
+```csharp
+using static Automate.NET.Hosting.AutomateProcess;
+
+var branch = await CaptureAsync("git", "rev-parse", "--abbrev-ref", "HEAD");
+var head = await CaptureAsync("git", "log", "-1", "--format=%h");
+Console.WriteLine($"{branch} {head}");
+```
+
 Only run trusted projects. Compiled C# has the application's permissions. The `.auto` planner and CLI capability flags do not restrict it. See [syntax, packaging and limitations](docs/AUTOCS.md).
+
+### How much source does the extension save?
+
+The [100-task comparison](benchmarks/README.md) checks program output before counting tokens. On `o200k_base`, C# with reusable helpers saved a median **12.04%** over standalone C#. The additional savings from syntax depended on the workload.
+
+| Comparison with C# using the same helpers | Median savings per task | Shorter / equal / longer |
+|---|---:|---:|
+| Default project, using ordinary C# where a feature is unavailable | 0.00% | 11 / 85 / 4 |
+| Standalone compiler with the experimental options | 2.94% | 69 / 23 / 8 |
+
+These are source counts, excluding setup. In a separate [project with nine process tasks](benchmarks/README.md#measuring-a-complete-project), the default extension saved **11.24%** over C# with helpers. That comparison counts the project file and shared code once. The result includes eliminating two wrapper functions. None of these measurements represents the entire cost of an agent session.
 
 ## Embed the engine in C#
 

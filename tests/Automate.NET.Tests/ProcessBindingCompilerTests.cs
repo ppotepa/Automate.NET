@@ -62,6 +62,45 @@ public sealed class ProcessBindingCompilerTests
     }
 
     [Test]
+    public void Literal_hash_does_not_change_directives_or_rewrite_a_subsequent_raw_string()
+    {
+        const string input = """"
+            hit := $git log --grep=#42;
+            #if OFF
+            var unused = """
+            #endif
+            var data = """
+            text := $git status;
+            """;
+            System.Console.WriteLine(data);
+            """";
+        string expected = input.Replace("hit := $git log --grep=#42;",
+            $"var hit = {Api}(\"git\", \"log\", \"--grep=#42\");");
+        Assert.That(ProcessBindings.Translate(input), Is.EqualTo(expected));
+    }
+
+    [TestCase("head := $git #if false;")]
+    [TestCase("head := $git HEAD:price#1;")]
+    [TestCase("head := $git log \"--grep=#42\";")]
+    [TestCase("head := $\"{git\" status;")]
+    [TestCase("head := $\"my tool\" \"x{y\";")]
+    public void A_command_cannot_hide_or_enable_a_later_binding(string command)
+    {
+        string source = command + "\r\n#if ACTIVE\r\nbranch := $git status;\r\n#else\r\nignored := $;\r\n#endif";
+        string translated = ProcessBindings.Translate(source, ["ACTIVE"]);
+        Assert.That(translated, Does.Contain($"var branch = {Api}(\"git\", \"status\");"));
+        Assert.That(translated, Does.Contain("ignored := $;"));
+    }
+
+    [Test]
+    public void Command_like_text_at_the_end_of_a_verbatim_string_does_not_swallow_code()
+    {
+        const string input = "var value = @\"first\ncommand := $\";\nanswer := $git log #99;";
+        Assert.That(ProcessBindings.Translate(input), Is.EqualTo(
+            $"var value = @\"first\ncommand := $\";\nvar answer = {Api}(\"git\", \"log\", \"#99\");"));
+    }
+
+    [Test]
     public void Symbols_and_CRLF_are_preserved()
     {
         const string input = "#if EXECUTE\r\noutput := $dotnet;\r\n#endif\r\n";

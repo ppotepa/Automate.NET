@@ -8,6 +8,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- Separate reports for default and opt-in syntax, shared helper costs and nine real process tasks bundled into one project per implementation.
 - Ten examples of running multiple Git commands with a concurrency limit and ordered results. The C# and extended variants share the same process helper.
 - Workflow benchmarks now check file contents and repeat programs on multiple input sets, including invalid data and offline HTTP failures.
 - `AutomateBatch.MapAsync` applies an asynchronous operation to a finite sequence with bounded concurrency, preserves input order and waits for active work on cancellation or failure.
@@ -131,6 +132,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Fixed
 
+- Process arguments containing a literal `#` or braces in a quoted executable could change how the translator interpreted later C# directives and string literals. Disabled parallel bindings now report `AUTOCS001` at the source line.
 - A change to a binding or the case of a C# symbol could leave stale assemblies in the output directory on file systems with coarse timestamps. The package tests now force a timestamp collision and compare the actual assembly contents.
 - Incremental builds now recompile after removing a binding source, including the final `.autocs` file, even when the file system gives both builds the same modification time.
 

@@ -121,6 +121,26 @@ plus the source of the three programs. It does not measure total agent cost.
 The participants already knew this project and each role had a different
 author. These tasks illustrate the effect of implementation choices.
 
+## Measuring a complete project
+
+After packing the solution, run `python -B benchmarks/project_compare.py --feed "$FEED" --artifacts-path "$ARTIFACTS"`.
+The script combines the nine original process tasks into a single program
+per implementation. Each task occupies its own block. The C# implementations
+share Git and .NET wrappers and the BCL program includes process handling
+once. These wrappers support the simple literal arguments used in this group.
+The third program uses the default build package without experiments.
+All three projects must build from the local feed and give identical output.
+The projects and their `project-compare/report.json` remain under the supplied
+artifacts directory.
+
+| Encoding | BCL | C# with Hosting | Default .autocs | Saving vs Hosting |
+|---|---:|---:|---:|---:|
+| `o200k_base` | 774 | 703 | 624 | 11.24% |
+| `cl100k_base` | 746 | 680 | 601 | 11.62% |
+
+These totals count the complete source and project XML. Each task in this
+particular group uses process bindings. Other workflows may benefit less.
+
 ## Measuring project builds
 
 After packing the solution to a clean local feed, run this in PowerShell 7
@@ -141,6 +161,20 @@ Compare runs on the same host and SDK. The script also recognizes the older
 translator that launched one process per source file.
 
 ## Reading the numbers
+
+The first table uses every candidate with its required CLI flags. The default
+comparison also translates each candidate with the package's `--batch` entry
+point and no experimental options. Matching generated C# can reuse the verified
+executable. A rejected candidate falls back to the verified C# program with
+helpers. Unexpected errors or a different successful translation stop the run.
+In the initial 100 tasks, 37 compact sources worked without flags, of which
+22 were identical to the C# helper source. The other 63 used that fallback.
+
+The shared setup column counts each helper definition once across the selected
+programs. This models reuse across a collection of separate programs. The
+shortest-body table makes an optimistic choice after measuring each task.
+It allows the BCL, helper and typed Git alternatives in C# and adds the
+eligible extensions on the other side. Neither table includes project XML.
 
 - Every original `cases/<name>.cs` is the C# call site. The 21 controls use exactly
   that source for standalone C#, library C# and .autocs. The runner compiles

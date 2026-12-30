@@ -3,12 +3,61 @@
 import tempfile
 import unittest
 from pathlib import Path
+from subprocess import CompletedProcess
 from unittest.mock import patch
 
+import costs
 import run
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_default_translation_must_match_the_compiled_source_or_report_unsupported_syntax(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / "expected.cs"
+            output.write_text("translated")
+
+            def invoke(command, **kwargs):
+                source = Path(command[3]).read_text().strip()
+                (Path(command[4]) / (Path(source).name + ".g.cs")).write_text("translated")
+                return CompletedProcess(command, 0)
+
+            with patch.object(run.subprocess, "run", invoke):
+                self.assertTrue(run.matches_default("compiler", root / "ok.autocs", output))
+                output.write_text("different")
+                with self.assertRaisesRegex(RuntimeError, "differs"):
+                    run.matches_default("compiler", root / "bad.autocs", output)
+            failures = [(1, "error AUTOCS001: disabled"), (1, "error AUTOCS002: read failed"), (2, "usage")]
+            for index, (code, error) in enumerate(failures):
+                with patch.object(run.subprocess, "run", return_value=CompletedProcess([], code, stderr=error)):
+                    source = root / f"case-{index}.autocs"
+                    if "001" in error:
+                        self.assertFalse(run.matches_default("compiler", source, output))
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "failed"):
+                            run.matches_default("compiler", source, output)
+
+    def test_profiles_count_individual_definitions_once_and_reuse_CSharp_when_unsupported(self):
+        cases = {
+            "a": run.Case("Process", {}, ("git", "dotnet"), default_variants={"compact"}),
+            "b": run.Case("Process", {}, ("git",), default_variants={"compact"}),
+            "c": run.Case("pair", {}),
+        }
+        rows = {
+            "a": dict(standalone=90, library=10, compact=8),
+            "b": dict(standalone=55, library=15, compact=16, domain=11, extended=9),
+            "c": dict(standalone=7, library=10, compact=6),
+        }
+        data = costs.profiles(cases, rows, len)
+        self.assertEqual(data["default_matches"], 2)
+        self.assertEqual(data["fixed"]["C# with helpers"]["shared_setup"], 9)
+        default = data["fixed"]["Default project"]
+        self.assertEqual((default["wins"], default["ties"], default["losses"]), (1, 1, 1))
+        self.assertEqual(default["body_tokens"], 34)
+        self.assertEqual(data["shortest"]["C#"]["body_tokens"], 28)
+        self.assertEqual(data["shortest"]["Default project"]["body_tokens"], 26)
+        self.assertEqual(data["shortest"]["CLI experiments"]["body_tokens"], 23)
+
     def test_savings_use_per_task_median_and_keep_losses(self):
         rows = [
             {"standalone": 70, "library": 10, "compact": 12},

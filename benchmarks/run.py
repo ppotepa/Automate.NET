@@ -8,10 +8,12 @@ import statistics
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import tiktoken
+
+import costs
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -41,15 +43,23 @@ def run(*command, cwd=REPO, env=None):
 class Case:
     group: str
     code: dict[str, str]
-    library_setup: str = ""
+    helpers: tuple[str, ...] = ()
     script: Path | None = None
     directory: Path | None = None
     setup: str = ""
     support: str = ""
+    default_variants: set[str] = field(default_factory=set)
+
+    @property
+    def library_setup(self):
+        return "\n".join(self.helpers)
+
+    def helpers_for(self, variant):
+        shared = variant == "library" or (variant == "compact" and self.group in MANY_GROUPS)
+        return self.helpers if shared else ()
 
     def source(self, variant):
-        shared = variant == "library" or (variant == "compact" and self.group in MANY_GROUPS)
-        suffix = self.library_setup if shared else ""
+        suffix = "\n".join(self.helpers_for(variant))
         return "\n\n".join(s for s in (self.setup, self.code[variant], suffix, self.support) if s)
 
     @property
@@ -76,7 +86,7 @@ def process_case(library, compact):
         for tool in tools
     )
     standalone = f"{library}\n\n{helpers}\n\n{read(HERE / 'capture.cs')}"
-    setup = "\n".join(
+    setup = tuple(
         f'static async Task<string> {tool}(string args) => '
         f"""await Automate.NET.Hosting.AutomateProcess.CaptureAsync("{tool.lower()}", args.Split(' '));"""
         for tool in tools
@@ -122,7 +132,7 @@ def scenario(folder):
     else:
         standalone = read(folder / "standalone.cs")
     code = dict(standalone=standalone, library=library, compact=read(folder / "compact.autocs"))
-    return Case(folder.parent.name, code, library_setup=setup, directory=folder, **common)
+    return Case(folder.parent.name, code, helpers=(setup,) if setup else (), directory=folder, **common)
 
 
 def load_cases(groups):
@@ -137,6 +147,25 @@ def load_cases(groups):
     if unknown:
         raise ValueError(f"Unknown groups: {sorted(unknown)}")
     return {k: v for k, v in cases.items() if not groups or v.group in groups}
+
+
+def matches_default(compiler, source, output):
+    # Use the same entry point as MSBuild. A zero exit code alone can hide a
+    # construct that the translator simply passed through to the C# compiler.
+    destination = source.parent / "default" / source.stem
+    destination.mkdir(parents=True)
+    manifest = destination / "sources.list"
+    manifest.write_text(str(source) + "\n", encoding="utf-8")
+    result = subprocess.run(["dotnet", compiler, "--batch", manifest, destination],
+                            cwd=source.parent, capture_output=True, encoding="utf-8", timeout=60)
+    if result.returncode == 1 and "error AUTOCS001:" in result.stderr:
+        return False
+    if result.returncode:
+        raise RuntimeError(f"Default translation failed for {source.name}: {result.stderr}")
+    generated = destination / (source.name + ".g.cs")
+    if generated.read_bytes() != output.read_bytes():
+        raise RuntimeError(f"Default translation differs from verified C# for {source.name}")
+    return True
 
 
 def prepare(directory, compiler, name, case):
@@ -158,6 +187,8 @@ def prepare(directory, compiler, name, case):
             else:
                 flags = ["--experimental-await"] if case.directory or variant == "extended" else []
             run("dotnet", compiler, source, output, *flags)
+            if matches_default(compiler, source, output):
+                case.default_variants.add(variant)
         else:
             output.write_text(case.source(variant), encoding="utf-8")
 
@@ -317,6 +348,7 @@ def report(cases, output):
             rows[key]["setup"] = count(case.library_setup)
             rows[key]["common"] = count(case.setup) + count(case.support)
             rows[key]["input_sets"] = len(case.fixtures())
+            rows[key]["default_variants"] = sorted(case.default_variants)
         groups = {"All": summarize(list(rows.values()))}
         for group in sorted({case.group for case in cases.values()}):
             groups[group] = summarize([rows[k] for k, v in cases.items() if v.group == group])
@@ -330,6 +362,8 @@ def report(cases, output):
                          f"{median['standalone']:+.2f}% | {median['library']:+.2f}% | "
                          f"{stats['wins']} | {stats['shortest_tokens']} |")
             print(name, group, stats["n"], median)
+        results[name]["profiles"] = costs.profiles(cases, rows, count)
+        lines.extend(costs.markdown(results[name]["profiles"]))
         authoring = authoring_comparison(rows, count)
         if authoring:
             results[name]["authoring"] = authoring

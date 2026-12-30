@@ -163,11 +163,29 @@ All nine first submissions passed three input sets each on Windows and Linux wit
 
 ### Cycle 14 — check the cost of adopting the extension
 
-- [ ] 40. Distinguish the default project grammar from CLI experiments and count shared setup only once per distinct helper.
-- [ ] 41. Compare the same set of tasks with concise C# alternatives, including BCL calls where those are shorter. Preserve the prior source-only comparison.
-- [ ] 42. Verify the default grammar on ordinary C# and check package behavior and both tokenizers on Windows and Linux.
+- [x] 40. Distinguish the default project grammar from CLI experiments and count shared setup only once per distinct helper.
+- [x] 41. Compare the same set of tasks with concise C# alternatives, including BCL calls where those are shorter. Preserve the prior source-only comparison.
+- [x] 42. Verify the default grammar on ordinary C# and check package behavior and both tokenizers on Windows and Linux.
 
 The hypothesis is that a project with an existing library will see a smaller improvement than a comparison with independent standalone programs. Keep the primary median and publish totals separately. Distinguish the best available implementations selected after measurement from an actual selection strategy.
+
+With the default grammar, 37 of the 100 compact programs translate identically and 63 use the verified C# alternative. The median relative to helper C# is zero. On `o200k_base` the 100 bodies cost 7,483 versus 7,511 tokens. Counting each selected helper definition once gives 7,572 versus 7,662. Choosing the shortest verified body for each task after the fact, including the BCL and the typed Git API, gives 7,132 versus 7,165. The nine process tasks combined into a single executable instead saved 11.24% over the C# project with its two reusable wrappers. Both operating systems gave the same project counts.
+
+The compiler review reproduced a literal `#42` changing the interpretation of a subsequent preprocessor region. The translator now skips recognized commands using Roslyn's token cursor while preserving directive state. This API is experimental in the pinned Roslyn package. Recheck the lexer and disabled-option diagnostics with every Roslyn upgrade.
+
+### Cycle 15 — keep comparisons reproducible
+
+- [ ] 43. Keep the IDs of the first 100 tasks available as a fixed selection as the suite grows.
+- [ ] 44. Compare two reports on their common tasks and call out additions, removals and changed reference programs or fixtures.
+- [ ] 45. Compare earlier reports and test that adding easier tasks does not count as an improvement to existing code.
+
+### Cycle 16 — commands with meaningful nonzero exit codes
+
+- [ ] 46. Let trusted C# callers inspect status and both output streams. Preserve the behavior of capture bindings and host policies.
+- [ ] 47. Exercise success, expected negative results, launch failure, timeout, cancellation and authorization.
+- [ ] 48. Compare four process tasks with multiple inputs against BCL implementations and the same library in extended C#. Report the original 100 separately.
+
+Expect the typed result to eliminate repeated process and stream handling. The existing await shorthand is unlikely to clear 10% against that API. Keep syntax unchanged and compare policies, exit codes and stream contents explicitly.
 
 ## Status legend
 
