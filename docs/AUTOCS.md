@@ -125,7 +125,7 @@ Console.WriteLine(string.Join(Environment.NewLine, chapters));
 
 `MapAsync` takes a finite sequence, a positive concurrency limit, a function returning `Task<TResult>` and an optional cancellation token. It reads the sequence once and returns an array in input order. The limit controls concurrent operations. All results are stored in memory, so consider `Parallel.ForEachAsync` for reductions that can discard each item immediately.
 
-The callback receives a worker token. Pass it to cancellable APIs. A failure or caller cancellation signals the workers and the helper waits for started work to finish. Callbacks that ignore cancellation can delay completion. When the input already consists of a few fixed tasks within the limit, `Task.WhenAll` may be simpler.
+The callback receives a worker token. Pass it to cancellable APIs. A failure or caller cancellation signals the workers and the helper waits for started work to finish. Callbacks that ignore cancellation can delay completion. Awaiting the result propagates one failure. Caller cancellation during cleanup can take precedence over a prior worker failure. When the input already consists of a few fixed tasks within the limit, `Task.WhenAll` may be simpler.
 
 ### Measuring an await shorthand
 

@@ -145,6 +145,44 @@ public sealed class AutomateBatchTests
 
     [TestCase(true)]
     [TestCase(false)]
+    public async Task Caller_cancellation_during_cleanup_can_supersede_a_worker_fault(bool array)
+    {
+        using var cts = new CancellationTokenSource();
+        var sibling = Signal();
+        var stopping = Signal();
+        var release = Signal();
+        var items = Enumerable.Range(0, 2);
+        var batch = AutomateBatch.MapAsync(array ? items.ToArray() : items, 2, async (i, token) =>
+        {
+            if (i == 0)
+            {
+                await sibling.Task.WaitAsync(Timeout);
+                throw new FormatException("bad row");
+            }
+
+            using var registration = token.Register(() => stopping.TrySetResult());
+            sibling.TrySetResult();
+            await release.Task.WaitAsync(Timeout);
+            return 1;
+        }, cts.Token);
+
+        try
+        {
+            await stopping.Task.WaitAsync(Timeout);
+            Assert.That(cts.IsCancellationRequested, Is.False);
+            cts.Cancel();
+            Assert.That(batch.IsCompleted, Is.False);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        var error = Assert.CatchAsync<OperationCanceledException>(() => batch.WaitAsync(Timeout));
+        Assert.That(error!.CancellationToken, Is.EqualTo(cts.Token));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
     public void Disposes_the_enumerator_on_source_or_synchronous_operation_failure(bool sourceFails)
     {
         var failure = new IOException();

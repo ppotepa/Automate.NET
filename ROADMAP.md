@@ -121,11 +121,15 @@ The package test also exposed incorrect assembly reuse when the file size and ti
 
 ### Cycle 10 — bounded concurrent operations
 
-- [ ] 28. Provide a library method for mapping an enumerable to results in input order with a caller-specified concurrency limit. Test cancellation, faults and bounded consumption.
-- [ ] 29. Compare against idiomatic .NET 8 loops and the existing opt-in await shorthand. Include unordered reductions and a naturally bounded input where `Task.WhenAll` suffices.
-- [ ] 30. Check the same library on independent tasks and review resource costs before expanding its use.
+- [x] 28. Provide a library method for mapping an enumerable to results in input order with a caller-specified concurrency limit. Test cancellation, faults and bounded consumption.
+- [x] 29. Compare against idiomatic .NET 8 loops and the existing opt-in await shorthand. Include unordered reductions and a naturally bounded input where `Task.WhenAll` suffices.
+- [x] 30. Check the same library on independent tasks and review resource costs before expanding its use.
 
 Expect a library advantage for ordered results, a smaller one for aggregation and less than 10% incremental savings from the await syntax. Evaluate complete tasks and keep the existing syntax threshold.
+
+At `4a69d5f`, the library saved 16.26% over standalone C# on the first six examples and 21.05% on four unseen examples. The await shorthand added 2.20% and 2.07%. Replacing a loop over two fixed inputs with `Task.WhenAll` in standalone C# and using method groups in both library variants changed the independent medians to 19.10% and 2.16%. The revised `cl100k_base` library medians were 16.76% and 19.70%, with 2.29% and 2.70% from syntax.
+
+Keep the API for ordered operations. Returning all results costs memory proportional to the input size. For two fixed files `Task.WhenAll` won by nine tokens over the library. An array-specific implementation removed the measured cost of locking the result list for each completed item. The general enumerable path keeps a short lock and reads the input on demand.
 
 ### Cycle 11 — measure complete workflows
 
@@ -134,6 +138,14 @@ Expect a library advantage for ordered results, a smaller one for aggregation an
 - [ ] 33. Freeze the programs and method before checking four more independent workflows. Count each program once regardless of the number of input sets.
 
 Expect combining small shortcuts to have limited impact on the full program. Include imports on both sides, charge each variant for its own operations, and only exclude shared input fixtures and data types. Verify exact output files in addition to stdout and stderr. An incorrect result disqualifies a comparison.
+
+### Cycle 12 — evaluate repeated process calls
+
+- [ ] 34. Write six tasks with explicit limits and ordered results and four independent checks using only local Git commands on isolated inputs.
+- [ ] 35. Estimate the potential savings of `tags := map(file in files, 3) $git config --file $file --get release.tag;` against `var tags = await GitEach(files, 3, file => ["config", "--file", file, "--get", "release.tag"]);`.
+- [ ] 36. If the estimate misses 10% on either cohort, test library composition without adding grammar. Otherwise prototype, test failures and cancellation, and require executable results before a syntax decision.
+
+The challenge is a short reusable C# helper backed by the same ordered map and process APIs. Treat estimates from uncompiled code only as a screen for discarding weak candidates. Keep them out of the verified benchmark results. Include the helper cost separately. The prediction is that compact commands can save tokens with many flags but that a general `map` prefix and reporting code may erase those savings.
 
 ## Status legend
 
