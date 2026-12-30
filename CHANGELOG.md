@@ -8,6 +8,9 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- Typed JSON file reads, staged writes and HTTP GET via `AutomateJson` in the hosting library. C# and compiled `.autocs` can use the same methods.
+- Isolated benchmarks with checked output for JSON, offline HTTP and independent .NET tasks. The standalone compiler exposes an opt-in `--experimental-await` comparison for ordinary awaitable expressions.
+
 - An experimental, opt-in C# extension for trusted .NET 8 projects. The `Automate.NET.Build` package compiles `.autocs` process bindings alongside C# and maps diagnostics back to the source file.
 - `AutomateProcess.CaptureAsync` for separate process arguments, trimmed stdout, cancellation and optional host policies. A nonzero exit raises `AUTO-PROC-004`. The existing script `RUN` still returns a typed result.
 - A runnable C# repository report and a token comparison suite with 30 programs, 12 script comparisons and two tokenizers.
@@ -121,6 +124,8 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 - The native-process demo now uses the production typed process contract and current result/property names.
 
 ### Fixed
+
+- Incremental builds now recompile after removing a binding source, including the final `.autocs` file, even when the file system gives both builds the same modification time.
 
 - `automate run` no longer prints the final statement result a second time for file and project runs.
 - `automate format` keeps blank lines, comments, multi-line strings and resource references as written, and keeps parentheses that change the meaning of an arithmetic expression. The canonical form escapes literal brackets in text so it always parses back to the same script.

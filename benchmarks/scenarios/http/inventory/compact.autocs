@@ -1,0 +1,5 @@
+using static Automate.NET.Hosting.AutomateJson;
+
+using var client = new HttpClient(new Warehouse());
+item := GetAsync<Product>(client, "https://warehouse.invalid/stock/32");
+Console.WriteLine($"{item.Name}: {item.Quantity}");

@@ -1,19 +1,20 @@
-"""Build and run the corpus before counting any source tokens."""
+"""Verify behavior before measuring any source. See README.md for the comparison protocol."""
 
 import argparse
 import json
 import os
+import shutil
 import statistics
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 import tiktoken
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-CASES = HERE / "cases"
 PROJECT = "Automate.NET.Benchmarks"
 ENCODINGS = ("o200k_base", "cl100k_base")
 VARIANTS = ("standalone", "library", "compact")
@@ -23,22 +24,40 @@ def read(path):
     return path.read_text(encoding="utf-8-sig").strip()
 
 
-def run(*command):
-    result = subprocess.run(command, cwd=REPO, capture_output=True, encoding="utf-8", timeout=60)
+def run(*command, cwd=REPO):
+    result = subprocess.run(command, cwd=cwd, capture_output=True, encoding="utf-8", timeout=60)
     if result.returncode:
         raise RuntimeError(f"{command} exited {result.returncode}\n{result.stdout}\n{result.stderr}")
     return result.stdout, result.stderr
 
 
-def sources(file):
-    """Reuse plain C# for every variant until an extension improves this task."""
+@dataclass
+class Case:
+    group: str
+    code: dict[str, str]
+    library_setup: str = ""
+    script: Path | None = None
+    directory: Path | None = None
+    setup: str = ""
+    support: str = ""
+
+    def source(self, variant):
+        suffix = self.library_setup if variant == "library" else ""
+        return "\n\n".join(s for s in (self.setup, self.code[variant], suffix, self.support) if s)
+
+    @property
+    def compile_library(self):
+        # The original controls reuse the identical standalone executable.
+        return self.directory is not None or bool(self.library_setup)
+
+
+def original_case(file):
     name = file.stem
     library = read(file)
     compact = file.with_suffix(".autocs")
     setup = ""
     if compact.exists():
-        # Fixtures use simple space-separated literal arguments only. Give C# the same
-        # convenience as the extension, including dedicated Git() and Dotnet() helpers.
+        # These historical comparisons only use simple space-separated literals.
         tools = [tool for tool in ("Git", "Dotnet") if f"await {tool}(" in library]
         helpers = "\n".join(
             f'static Task<string> {tool}(string args) => Capture("{tool.lower()}", args);'
@@ -58,19 +77,40 @@ def sources(file):
         script = REPO / "demo" / f"{name}.auto"
     if script.exists():
         code["auto"] = read(script)
-    return code, setup, script
+    return Case("Process" if compact.exists() else "Control", code, setup, script if script.exists() else None)
 
 
-def prepare(directory, compiler, name, code, setup):
-    # Each input is a real top-level program. Transpile the unchanged controls too.
-    (directory / f"{name}.standalone.cs").write_text(code["standalone"], encoding="utf-8")
-    if setup:
-        (directory / f"{name}.library.cs").write_text(
-            f"{code['library']}\n\n{setup}", encoding="utf-8"
-        )
+def scenario(folder):
+    code = {key: read(folder / f"{key}.cs") for key in ("standalone", "library")}
+    code["compact"] = read(folder / "compact.autocs")
+    if not (folder / "expected.txt").is_file():
+        raise ValueError(f"{folder} has no independent expected.txt")
+    common = {f.stem: read(f) for f in (folder / "setup.cs", folder / "support.cs") if f.exists()}
+    return Case(folder.parent.name, code, directory=folder, **common)
+
+
+def load_cases(groups):
+    cases = {f.stem: original_case(f) for f in sorted((HERE / "cases").glob("*.cs"))}
+    for path in sorted((HERE / "scenarios").glob("*/*")):
+        if path.is_dir() and not path.name.startswith("."):
+            key = f"{path.parent.name}.{path.name}"
+            if key in cases or not all(p.replace("-", "").isalnum() for p in (path.parent.name, path.name)):
+                raise ValueError(f"Bad or duplicate scenario key {key}")
+            cases[key] = scenario(path)
+    unknown = set(groups) - {case.group for case in cases.values()}
+    if unknown:
+        raise ValueError(f"Unknown groups: {sorted(unknown)}")
+    return {k: v for k, v in cases.items() if not groups or v.group in groups}
+
+
+def prepare(directory, compiler, name, case):
+    for variant in ("standalone", "library"):
+        if variant == "standalone" or case.compile_library:
+            (directory / f"{name}.{variant}.cs").write_text(case.source(variant), encoding="utf-8")
     source = directory / f"{name}.autocs"
-    source.write_text(code["compact"], encoding="utf-8")
-    run("dotnet", compiler, source, directory / f"{name}.compact.cs")
+    source.write_text(case.source("compact"), encoding="utf-8")
+    flags = ["--experimental-await"] if case.directory else []
+    run("dotnet", compiler, source, directory / f"{name}.compact.cs", *flags)
 
 
 def normalize(name, output):
@@ -84,21 +124,35 @@ def normalize(name, output):
     return stdout, stderr
 
 
-def verify(binary, cli, name, setup, script):
-    def execute(variant):
-        return run(
-            "dotnet", "exec", "--runtimeconfig", binary / f"{PROJECT}.runtimeconfig.json",
-            "--depsfile", binary / f"{PROJECT}.deps.json", binary / f"{name}.{variant}.dll"
-        )
+def verify(binary, cli, name, case, temp):
+    expected = None
+    if case.directory:
+        expected = ((case.directory / "expected.txt").read_text(encoding="utf-8-sig"), "")
 
-    expected = normalize(name, execute("standalone"))
-    for variant in ("library", "compact", "auto"):
-        if (variant == "library" and not setup) or (variant == "auto" and not script.exists()):
+    for variant in (*VARIANTS, "auto"):
+        if variant == "library" and not case.compile_library:
             continue
-        result = run("dotnet", cli, "run", script) if variant == "auto" else execute(variant)
+        if variant == "auto" and not case.script:
+            continue
+        cwd = REPO
+        if case.directory:
+            cwd = temp / "runs" / name / variant
+            cwd.mkdir(parents=True)
+            inputs = case.directory / "input"
+            if inputs.is_dir():
+                shutil.copytree(inputs, cwd, dirs_exist_ok=True)
+        if variant == "auto":
+            result = run("dotnet", cli, "run", case.script)
+        else:
+            result = run(
+                "dotnet", "exec", "--runtimeconfig", binary / f"{PROJECT}.runtimeconfig.json",
+                "--depsfile", binary / f"{PROJECT}.deps.json", binary / f"{name}.{variant}.dll", cwd=cwd
+            )
         actual = normalize(name, result)
-        if expected != actual:
-            raise RuntimeError(f"{name}/{variant} differs from standalone\n{expected!r}\n{actual!r}")
+        if expected is None:
+            expected = actual
+        elif expected != actual:
+            raise RuntimeError(f"{name}/{variant} unexpected output\nexpected: {expected!r}\nactual: {actual!r}")
 
 
 def summarize(counts):
@@ -110,13 +164,19 @@ def summarize(counts):
             base: round(statistics.median(100 * (1 - row["compact"] / row[base]) for row in counts), 2)
             for base in ("standalone", "library")
         },
+        "library_vs_standalone_pct": round(
+            statistics.median(100 * (1 - row["library"] / row["standalone"]) for row in counts), 2
+        ),
+        "shortest_tokens": sum(min(row["compact"], row["library"]) for row in counts),
+        "wins": sum(row["compact"] < row["library"] for row in counts),
     }
 
 
 def report(cases, output):
     results = {}
     lines = ["# Verified token comparisons", "",
-             "Savings are per-task medians for .autocs. Positive values mean shorter programs."]
+             "Savings are per-task medians. Positive values mean shorter programs.",
+             "Best is the sum of the cheaper verified source per task (C# with helpers or .autocs)."]
     for name in ENCODINGS:
         encoding = tiktoken.get_encoding(name)
 
@@ -124,27 +184,29 @@ def report(cases, output):
             return len(encoding.encode_ordinary(text))
 
         rows = {}
-        for case, (code, setup, _) in cases.items():
-            rows[case] = {key: count(value) for key, value in code.items()}
-            rows[case]["setup"] = count(setup)
-        groups = {
-            "All": summarize(list(rows.values())),
-            "Process": summarize([row for row in rows.values() if row["setup"]]),
-            "Control": summarize([row for row in rows.values() if not row["setup"]]),
-        }
+        for key, case in cases.items():
+            rows[key] = {variant: count(value) for variant, value in case.code.items()}
+            rows[key]["setup"] = count(case.library_setup)
+            rows[key]["common"] = count(case.setup) + count(case.support)
+        groups = {"All": summarize(list(rows.values()))}
+        for group in sorted({case.group for case in cases.values()}):
+            groups[group] = summarize([rows[k] for k, v in cases.items() if v.group == group])
         results[name] = {"groups": groups, "cases": rows}
-        lines.extend(["", f"## {name}", "", "| Group | n | vs standalone | vs library |",
-                      "|---|---:|---:|---:|"])
+        lines.extend(["", f"## {name}", "",
+                      "| Group | n | Library vs standalone | .autocs vs standalone | .autocs vs library | Wins | Best |",
+                      "|---|---:|---:|---:|---:|---:|---:|"])
         for group, stats in groups.items():
             median = stats["median_savings_pct"]
-            lines.append(f"| {group} | {stats['n']} | {median['standalone']:+.2f}% | {median['library']:+.2f}% |")
-        lines.extend(["", "| Task | Standalone | Library | .autocs | .auto | Library setup | vs library |",
-                      "|---|---:|---:|---:|---:|---:|---:|"])
-        for case, row in rows.items():
-            cells = [str(row.get(key, "—")) for key in (*VARIANTS, "auto", "setup")]
+            lines.append(f"| {group} | {stats['n']} | {stats['library_vs_standalone_pct']:+.2f}% | "
+                         f"{median['standalone']:+.2f}% | {median['library']:+.2f}% | "
+                         f"{stats['wins']} | {stats['shortest_tokens']} |")
+            print(name, group, stats["n"], median)
+        lines.extend(["", "| Task | Standalone | Library | .autocs | .auto | Library setup | Common fixture | vs library |",
+                      "|---|---:|---:|---:|---:|---:|---:|---:|"])
+        for key, row in rows.items():
+            cells = [str(row.get(k, "—")) for k in (*VARIANTS, "auto", "setup", "common")]
             savings = 100 * (1 - row["compact"] / row["library"])
-            lines.append(f"| {case} | {' | '.join(cells)} | {savings:+.2f}% |")
-        print(name, json.dumps(groups["Process"]))
+            lines.append(f"| {key} | {' | '.join(cells)} | {savings:+.2f}% |")
     (output / "report.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Verified {len(cases)} tasks. Reports in {output}")
@@ -155,6 +217,7 @@ def main():
     parser.add_argument("--artifacts-path", required=True, type=Path)
     parser.add_argument("--compiler", type=Path)
     parser.add_argument("--cli", type=Path)
+    parser.add_argument("--group", action="append", default=[], help="Select a category. Repeat for multiple categories.")
     args = parser.parse_args()
     root = args.artifacts_path.resolve()
     if root.is_relative_to(REPO):
@@ -162,19 +225,20 @@ def main():
     bins = root / "bin"
     compiler = (args.compiler or bins / "Automate.NET.Compiler/release/Automate.NET.Compiler.dll").resolve()
     cli = (args.cli or bins / "Automate.NET.Cli/release/automate.dll").resolve()
+    output = root / "benchmarks" / ("filtered" if args.group else "")
+    output.mkdir(parents=True, exist_ok=True)
+    for artifact in ("report.md", "report.json"):
+        (output / artifact).unlink(missing_ok=True)
     for path in (compiler, cli, cli.parent / "Automate.NET.Hosting.dll"):
         if not path.is_file():
             parser.error(f"Build the solution in Release before benchmarking. Missing {path}")
-    output = root / "benchmarks"
-    output.mkdir(parents=True, exist_ok=True)
-    os.environ.setdefault("TIKTOKEN_CACHE_DIR", str(output / "tiktoken"))
+    os.environ.setdefault("TIKTOKEN_CACHE_DIR", str(root / "benchmarks" / "tiktoken"))
     os.environ["DOTNET_NOLOGO"] = "1"
     os.environ["GIT_OPTIONAL_LOCKS"] = "0"
-    cases = {file.stem: sources(file) for file in sorted(CASES.glob("*.cs"))}
+    cases = load_cases(args.group)
     with tempfile.TemporaryDirectory(dir=output) as temp, ThreadPoolExecutor(max_workers=3) as pool:
         print(f"Transpiling {len(cases)} programs...", flush=True)
-        jobs = [pool.submit(prepare, Path(temp), compiler, key, code, setup)
-                for key, (code, setup, _) in cases.items()]
+        jobs = [pool.submit(prepare, Path(temp), compiler, key, case) for key, case in cases.items()]
         for job in jobs:
             job.result()
         subprocess.run(["dotnet", "build", HERE / f"{PROJECT}.csproj", "-c", "Release",
@@ -182,8 +246,7 @@ def main():
                         "-m:4", "-v:q"], cwd=REPO, check=True)
         print("Checking outputs...", flush=True)
         binary = bins / PROJECT / "release"
-        jobs = [pool.submit(verify, binary, cli, key, setup, script)
-                for key, (_, setup, script) in cases.items()]
+        jobs = [pool.submit(verify, binary, cli, key, case, Path(temp)) for key, case in cases.items()]
         for job in jobs:
             job.result()
     report(cases, output)

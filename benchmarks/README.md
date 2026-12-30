@@ -1,6 +1,6 @@
 # Token benchmarks
 
-Compare 30 executable programs using the .NET SDK, Git and Python 3.10+.
+Compare executable programs using the .NET SDK, Git and Python 3.10+.
 Run from an unchanged Git checkout with at least one commit. Use a virtual
 environment and a dedicated artifacts directory **outside** the checkout.
 The first run downloads the two tokenizer vocabularies. To work offline, set
@@ -23,11 +23,31 @@ These are trusted local programs, including the .autocs inputs.
 
 The runner writes `benchmarks/report.md` and `benchmarks/report.json` below
 the artifacts directory after every successful run. Read results from the
-current successful run only.
+current successful run only. Add `--group json --group http` to run a
+subset and write to `benchmarks/filtered/` without replacing the full report.
+
+## Contributing an isolated scenario
+
+Put each case in `scenarios/<group>/<name>/`. Use a self-contained top-level
+`standalone.cs`, a concise `library.cs` and a `compact.autocs` with the same
+behavior. Include imports in the measured sources. Put expected stdout,
+including its final newline if any, in `expected.txt`. A successful run
+must produce no stderr. The runner compiles all three variants independently
+and starts each in its own empty directory populated from `input/`.
+It prepends optional `setup.cs` and appends optional `support.cs` verbatim
+to every variant. Reserve those for common fixtures such as DTOs or offline
+HTTP handlers. Their token cost appears in the report.
+
+The original 30 cases run in the repository. New isolated cases test
+`--experimental-await` in the compiler. This opt-in shorthand allows a
+single-line binding to a .NET awaitable without adding knowledge of the API
+to the parser. The five `holdout` cases were designed separately before the
+first measurement and run after the JSON and HTTP comparisons were recorded.
+They now serve as regression cases.
 
 ## Reading the numbers
 
-- Every `cases/<name>.cs` is the C# call site. The 21 controls use exactly
+- Every original `cases/<name>.cs` is the C# call site. The 21 controls use exactly
   that source for standalone C#, library C# and .autocs. The runner compiles
   both the original and the transpiler output. The library reuses the original.
 - Nine process cases also have `cases/<name>.autocs`. Standalone C# includes

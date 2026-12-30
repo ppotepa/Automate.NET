@@ -1,0 +1,2 @@
+note := File.ReadAllTextAsync("release.txt");
+Console.Write(note);

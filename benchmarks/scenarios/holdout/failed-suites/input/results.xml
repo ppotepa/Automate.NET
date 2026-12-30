@@ -1,0 +1,5 @@
+<testsuites>
+  <testsuite name="catalog" failures="0" />
+  <testsuite name="billing" failures="1" />
+  <testsuite name="search" failures="2" />
+</testsuites>

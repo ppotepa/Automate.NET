@@ -1,8 +1,11 @@
 using Automate.NET.Compiler;
 
+bool experimentalAwait = args.Length >= 3 && args[^1] == "--experimental-await";
+if (experimentalAwait)
+    args = args[..^1];
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Usage: Automate.NET.Compiler <input.autocs> <output.g.cs> [defines] [nullable]");
+    Console.Error.WriteLine("Usage: Automate.NET.Compiler <input.autocs> <output.g.cs> [defines] [nullable] [--experimental-await]");
     return 2;
 }
 
@@ -28,7 +31,7 @@ try
         "warnings" => "#nullable enable warnings\n",
         _ => ""
     };
-    string translated = ProcessBindings.Translate(File.ReadAllText(input), defines);
+    string translated = ProcessBindings.Translate(File.ReadAllText(input), defines, experimentalAwait);
     string generated = $"{nullable}#line 1 \"{input}\"\n{translated}";
     if (!File.Exists(output) || File.ReadAllText(output) != generated)
     {

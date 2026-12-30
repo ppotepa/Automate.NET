@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Automate.NET.Compiler;
@@ -16,6 +17,9 @@ public static class ProcessBindings
     // Let the C# lexer decide which lines are active code. A textual search alone
     // would also rewrite comments, raw strings and disabled preprocessor regions.
     public static string Translate(string source, IEnumerable<string>? defines = null)
+        => Translate(source, defines, experimentalAwait: false);
+
+    public static string Translate(string source, IEnumerable<string>? defines, bool experimentalAwait)
     {
         if (!source.Contains(":=", StringComparison.Ordinal))
             return source;
@@ -38,17 +42,38 @@ public static class ProcessBindings
             if (!source.AsSpan(position, line.End - position).StartsWith(":=", StringComparison.Ordinal))
                 continue;
 
-            changes.Add(ParseBinding(source, line, token, position + 2));
+            position += 2;
+            SkipSpace(source, ref position, line.End);
+            changes.Add(experimentalAwait && position < line.End && source[position] != '$'
+                ? ParseAwait(source, line, token, position, options)
+                : ParseBinding(source, line, token, position));
             consumed = line.End;
         }
         return changes.Count == 0 ? source : text.WithChanges(changes).ToString();
+    }
+
+    private static TextChange ParseAwait(string source, TextLine line, SyntaxToken name, int position, CSharpParseOptions options)
+    {
+        // Parse in initializer context so "flag ? x : y" isn't read as a
+        // nullable type declaration. Nested lambdas can contain semicolons.
+        const string prefix = "var result = ";
+        string rhs = source[position..line.End];
+        if (SyntaxFactory.ParseStatement(prefix + rhs, options: options) is not LocalDeclarationStatementSyntax statement ||
+            statement.ContainsDiagnostics || statement.SemicolonToken.IsMissing || statement.Declaration.Variables.Count != 1)
+        {
+            throw new BindingSyntaxException(line.LineNumber + 1, position - line.Start + 1,
+                "Expected one awaitable expression followed by ';' on the same line.");
+        }
+
+        int end = statement.SemicolonToken.SpanStart - prefix.Length;
+        return new TextChange(TextSpan.FromBounds(name.SpanStart, position + end),
+            $"var {name.Text} = await ({rhs[..end]})");
     }
 
     private static TextChange ParseBinding(string source, TextLine line, SyntaxToken name, int position)
     {
         BindingSyntaxException Error(string message) => new(line.LineNumber + 1, position - line.Start + 1, message);
 
-        SkipSpace(source, ref position, line.End);
         if (position == line.End || source[position] != '$')
             throw Error("Expected a process binding such as 'branch := $git status;'.");
         position++;

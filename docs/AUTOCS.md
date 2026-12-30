@@ -49,6 +49,27 @@ var summary = await global::Automate.NET.Hosting.AutomateProcess.CaptureAsync("g
 - For cancellation, call `AutomateProcess.CaptureAsync(fileName, cancellationToken, arguments)`. For host policies, call `AutomateProcess.CaptureAsync(services, spec, cancellationToken)` with a configured host and a `ProcessSpec`. Use the `Automate.NET.Hosting` namespace.
 - The short form uses trusted defaults. Any compiled program can call the BCL directly. The `.auto` planner and capability flags cannot restrict arbitrary C#.
 
+## Typed libraries
+
+Ordinary library calls work in either `.cs` or `.autocs`. These helpers are in `Automate.NET.Hosting` and are available transitively from the build package.
+
+```csharp
+using static Automate.NET.Hosting.AutomateJson;
+
+var state = await ReadAsync<Checkpoint>("checkpoint.json");
+await WriteAsync("checkpoint.json", state with { Offset = state.Offset + 1 });
+
+record Checkpoint(string Source, int Offset);
+```
+
+File operations use UTF-8 and standard `System.Text.Json` defaults. Writes stage the complete document in an existing parent directory before replacing the destination. Failed serialization or cancellation before publication leaves the old file intact. Replacement creates a new file, so existing metadata and permissions may change, and a symlink is replaced rather than followed. On Unix the temporary file allows only owner read and write.
+
+Use `GetAsync<T>(client, uri, cancellationToken)` for a typed GET with web JSON defaults and a caller-owned `HttpClient`. Both reads reject JSON null with `JsonException`. Missing files, HTTP errors and cancellation retain their .NET exception types. All three methods accept an optional final cancellation token.
+
+### Measuring an await shorthand
+
+The comparison suite passes `--experimental-await` to the standalone compiler for new scenarios. With this flag, `state := ReadAsync<Checkpoint>("checkpoint.json");` declares a local equivalent to `var state = await (ReadAsync<Checkpoint>("checkpoint.json"));`. One complete, awaitable C# expression must fit on the line. An initial `$` still selects the process syntax. Roslyn checks the actual types. The feature stays outside the default grammar because savings in the first experiment fell below the [roadmap threshold](../ROADMAP.md).
+
 ## Build and diagnostics
 
 MSBuild translates active bindings under the intermediate output path in `autocs/`. A `#line` directive maps compiler errors to the original file and line. Column positions on an expanded line can differ. The translator reports malformed bindings as `AUTOCS001` and I/O errors as `AUTOCS002`. It never executes a command while translating a binding.
