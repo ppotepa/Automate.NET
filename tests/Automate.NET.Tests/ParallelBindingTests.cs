@@ -7,7 +7,7 @@ namespace Automate.NET.Tests;
 public sealed class ParallelBindingTests
 {
     private static string Translate(string code) =>
-        ProcessBindings.Translate(code, ["ENABLED"], experimentalAwait: true, experimentalPair: true);
+        ProcessBindings.Translate(code, ["ENABLED"], BindingExperiments.Await | BindingExperiments.Pair);
 
     [Test]
     public void Starts_the_factories_with_the_original_expressions_and_keeps_source_lines()

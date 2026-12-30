@@ -83,6 +83,25 @@ qualified call. The report also counts the C# body without the per-file
 import and shows the one-time cost of a global import separately. Use the
 body comparison to decide whether the syntax pays off in a larger project.
 
+## Measuring project builds
+
+After packing the solution to a clean local feed, run this in PowerShell 7
+with absolute paths to the feed and a separate output directory.
+
+```powershell
+./benchmarks/Measure-AutoCsBuild.ps1 -Feed $feed -ArtifactsPath $output -Sizes 1,10,30 -Repetitions 3
+```
+
+Each project contains nested sources with the same leaf name. The script
+warms the toolchain, rotates project sizes and times three builds per project.
+The first starts with a restored project, the second makes no edits, and the
+third changes one byte while preserving the original modification time.
+Restore and execution are outside the measured interval. Every trial checks
+the program output and counts translator and C# compiler launches from the
+normal MSBuild log. Keep the logs, `timings.csv` and `summary.csv` together.
+Compare runs on the same host and SDK. The script also recognizes the older
+translator that launched one process per source file.
+
 ## Reading the numbers
 
 - Every original `cases/<name>.cs` is the C# call site. The 21 controls use exactly

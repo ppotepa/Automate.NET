@@ -111,6 +111,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Changed
 
+- Project builds start the `.autocs` compiler once per target framework, with a source manifest covering nested directories and duplicate file names.
 - Renamed FluNET.Classic to **Automate.NET**. The CLI package is now `Automate.NET.Cli` and its command is `automate` (formerly `fluc`).
 - Rename `flu.json` to `automate.json` and `.flu` files to `.auto`. Update `entry`, `sources` and any script paths in automation.
 - Rebuild extensions against `Automate.NET.*` and regenerate module manifests. The language contract is `automate.net`, the module schema is `automate.module`, and identifiers derived from CLR names have changed.
@@ -127,6 +128,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Fixed
 
+- A change to a binding or the case of a C# symbol could leave stale assemblies in the output directory on file systems with coarse timestamps. The package tests now force a timestamp collision and compare the actual assembly contents.
 - Incremental builds now recompile after removing a binding source, including the final `.autocs` file, even when the file system gives both builds the same modification time.
 
 - `automate run` no longer prints the final statement result a second time for file and project runs.

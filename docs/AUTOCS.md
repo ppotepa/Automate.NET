@@ -119,6 +119,8 @@ The comparison suite passes `--experimental-await` to the standalone compiler fo
 
 ## Build and diagnostics
 
-MSBuild translates active bindings under the intermediate output path in `autocs/`. A `#line` directive maps compiler errors to the original file and line. Column positions on an expanded line can differ. The translator reports malformed bindings as `AUTOCS001` and I/O errors as `AUTOCS002`. It never executes a command while translating a binding.
+MSBuild writes the project source list under the intermediate output path and launches the translator once for all `.autocs` files in that target framework. The generated files in `autocs/` retain each source's relative directory. The translator checks their contents on every build and only rewrites missing or changed files. MSBuild also tracks source removal, conditional compilation symbols and nullable mode. Run a normal build after changing any of these inputs.
+
+A `#line` directive maps compiler errors to the original file and line. Column positions on an expanded line can differ. The translator reports malformed bindings as `AUTOCS001` and I/O errors as `AUTOCS002`. It never executes a command while translating a binding.
 
 The compiler can also be inspected separately with `dotnet Automate.NET.Compiler.dll input.autocs output.g.cs`. The standard CLI, formatter and language server still target `.auto`. The preview does not claim complete C# compatibility. The [benchmarks](../benchmarks/README.md) test both shortcuts and ordinary C# programs.

@@ -109,11 +109,15 @@ With `o200k_base` the first six tasks saved 64.47% over standalone C# and 7.27% 
 
 ### Cycle 9 — reduce project build overhead
 
-- [ ] 25. Measure clean, unchanged and single-edit builds for projects with 1, 10 and 30 sources and check their actual output.
-- [ ] 26. Reduce compiler launches to at most one per project build. Retain source locations, symbols, nullable settings and subdirectory names.
-- [ ] 27. Recheck timing and correctness with the packaged compiler, including missing outputs, deletions and edits with unchanged timestamps.
+- [x] 25. Measure clean, unchanged and single-edit builds for projects with 1, 10 and 30 sources and check their actual output.
+- [x] 26. Reduce compiler launches to at most one per project build. Retain source locations, symbols, nullable settings and subdirectory names.
+- [x] 27. Recheck timing and correctness with the packaged compiler, including missing outputs, deletions and edits with unchanged timestamps.
 
 The Windows baseline took medians of 5.04 s, 4.68 s and 4.64 s for 30 files over three trials per condition without restore. Every build invoked 30 compilers, even when none of the generated files changed. Expect one invocation to reduce this cost substantially. Preserve content-based correctness ahead of any additional caching.
+
+Three interleaved comparisons on Windows with 30 sources reduced the compiler count from 30 to 1. Clean, unchanged and single-edit medians were 4.44 → 0.97 s, 3.62 → 0.84 s and 3.56 → 0.86 s respectively. The compiler checks all sources each time. It rewrote 30, 0 and 1 generated files respectively, and C# compilation skipped the unchanged build. These measurements cover the initial batch implementation on a shared machine. Actual timings depend on SDK, file system and load. The [build benchmark](benchmarks/README.md#measuring-project-builds) reproduces the protocol.
+
+The package test also exposed incorrect assembly reuse when the file size and timestamp matched, case-only symbol changes and recovery after a failed copy. It now forces these conditions. SDK 8 adds framework symbols later than SDK 10, so translation requests them explicitly.
 
 ### Cycle 10 — bounded concurrent operations
 
@@ -122,6 +126,14 @@ The Windows baseline took medians of 5.04 s, 4.68 s and 4.64 s for 30 files over
 - [ ] 30. Check the same library on independent tasks and review resource costs before expanding its use.
 
 Expect a library advantage for ordered results, a smaller one for aggregation and less than 10% incremental savings from the await syntax. Evaluate complete tasks and keep the existing syntax threshold.
+
+### Cycle 11 — measure complete workflows
+
+- [ ] 31. Extend correctness checks to output files and multiple input sets with different expected behavior.
+- [ ] 32. Compare four complete workflows including validation, transformation and reporting. Allow existing optional syntax in the same file.
+- [ ] 33. Freeze the programs and method before checking four more independent workflows. Count each program once regardless of the number of input sets.
+
+Expect combining small shortcuts to have limited impact on the full program. Include imports on both sides, charge each variant for its own operations, and only exclude shared input fixtures and data types. Verify exact output files in addition to stdout and stderr. An incorrect result disqualifies a comparison.
 
 ## Status legend
 

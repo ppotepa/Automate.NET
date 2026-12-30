@@ -5,9 +5,10 @@
   <ItemGroup>
     <_AutomateSource Include="**/*.autocs" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
   </ItemGroup>
-  <!-- Register generated files before MSBuild fingerprints @(Compile). Otherwise deleting
-       an .autocs source can leave the previous assembly up to date. -->
-  <Target Name="AutomateTranslate" BeforeTargets="BeforeCompile;CoreCompile" Condition="'@(_AutomateSource)' != ''">
+  <!-- Register generated files before MSBuild fingerprints @(Compile). Explicitly
+       request framework symbols because SDK 8 normally adds them just before CoreCompile. -->
+  <Target Name="AutomateTranslate" BeforeTargets="BeforeCompile;CoreCompile" DependsOnTargets="AddImplicitDefineConstants"
+          Condition="'@(_AutomateSource)' != ''">
     <!-- The checkout sample references the compiler project. Installed projects use the bundled tool. -->
     <MSBuild Projects="$(AutomateCompilerProject)" Targets="GetTargetPath" Condition="'$(AutomateCompilerProject)' != ''">
       <Output TaskParameter="TargetOutputs" ItemName="_CompilerPath" />
@@ -16,23 +17,29 @@
       <_CompilerFile Condition="'$(AutomateCompilerProject)' != ''">@(_CompilerPath)</_CompilerFile>
       <_CompilerFile Condition="'$(AutomateCompilerProject)' == ''">$(_AutomatePackagedCompiler)</_CompilerFile>
       <_AutomateSymbols>$(DefineConstants.Replace(';', ','))</_AutomateSymbols>
-      <_AutomateCommand Condition="'$(OS)' == 'Windows_NT'">dotnet "%AUTOMATE_COMPILER%" "%AUTOMATE_INPUT%" "%AUTOMATE_OUTPUT%" "%AUTOMATE_SYMBOLS%" "$(Nullable)"</_AutomateCommand>
-      <_AutomateCommand Condition="'$(OS)' != 'Windows_NT'">dotnet "$AUTOMATE_COMPILER" "$AUTOMATE_INPUT" "$AUTOMATE_OUTPUT" "$AUTOMATE_SYMBOLS" "$(Nullable)"</_AutomateCommand>
+      <_AutomateList>$(IntermediateOutputPath)Automate.sources</_AutomateList>
+      <_AutomateOutput>$(IntermediateOutputPath)autocs</_AutomateOutput>
+      <_AutomateCommand Condition="'$(OS)' == 'Windows_NT'">dotnet "%AUTOMATE_COMPILER%" --batch "%AUTOMATE_INPUT%" "%AUTOMATE_OUTPUT%" "%AUTOMATE_SYMBOLS%" "%AUTOMATE_NULLABLE%"</_AutomateCommand>
+      <_AutomateCommand Condition="'$(OS)' != 'Windows_NT'">dotnet "$AUTOMATE_COMPILER" --batch "$AUTOMATE_INPUT" "$AUTOMATE_OUTPUT" "$AUTOMATE_SYMBOLS" "$AUTOMATE_NULLABLE"</_AutomateCommand>
     </PropertyGroup>
     <ItemGroup>
       <_AutomateSource>
-        <Generated>$(IntermediateOutputPath)autocs/%(RecursiveDir)%(Filename).autocs.g.cs</Generated>
+        <Generated>$(_AutomateOutput)/%(RecursiveDir)%(Filename)%(Extension).g.cs</Generated>
       </_AutomateSource>
     </ItemGroup>
-    <Exec Command="$(_AutomateCommand)" EnvironmentVariables="AUTOMATE_COMPILER=$(_CompilerFile);AUTOMATE_INPUT=%(_AutomateSource.FullPath);AUTOMATE_OUTPUT=%(_AutomateSource.Generated);AUTOMATE_SYMBOLS=$(_AutomateSymbols)" />
+    <!-- A manifest keeps source paths off the command line and loads Roslyn just once. -->
+    <WriteLinesToFile File="$(_AutomateList)" Lines="@(_AutomateSource->'%(FullPath)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Exec Command="$(_AutomateCommand)" WorkingDirectory="$(MSBuildProjectDirectory)"
+          EnvironmentVariables="AUTOMATE_COMPILER=$(_CompilerFile);AUTOMATE_INPUT=$(_AutomateList);AUTOMATE_OUTPUT=$(_AutomateOutput);AUTOMATE_SYMBOLS=$(_AutomateSymbols);AUTOMATE_NULLABLE=$(Nullable)" />
     <ItemGroup>
       <Compile Include="@(_AutomateSource->'%(Generated)')" />
-      <FileWrites Include="@(_AutomateSource->'%(Generated)')" />
+      <FileWrites Include="$(_AutomateList);@(_AutomateSource->'%(Generated)')" />
     </ItemGroup>
   </Target>
 
   <!-- Equal timestamps are common on exFAT. Compare generated content with the last
-       successful compile, including a transition from one binding file to none. -->
+       successful build, including a transition from one binding file to none. -->
   <Target Name="AutomateCheckInputs" BeforeTargets="CoreCompile" DependsOnTargets="AutomateTranslate"
           Condition="'@(_AutomateSource)' != '' or Exists('$(IntermediateOutputPath)Automate.inputs')">
     <PropertyGroup>
@@ -45,13 +52,40 @@
       <Output TaskParameter="Lines" ItemName="_AutomatePrevious" />
     </ReadLinesFromFile>
     <ItemGroup>
+      <_AutomateCurrent Include="Symbols=$(_AutomateSymbols),Nullable=$(Nullable)" Condition="'@(_AutomateSource)' != ''" />
       <_AutomateCurrent Include="@(_AutomateHashed->'%(FileHash)')" />
-      <CustomAdditionalCompileInputs Include="$(_AutomateManifest).changed" Condition="'@(_AutomatePrevious)' != '@(_AutomateCurrent)'" />
       <FileWrites Include="$(_AutomateManifest)" />
     </ItemGroup>
+    <!-- C# symbols are case-sensitive. MSBuild's equality operator ignores case. -->
+    <PropertyGroup>
+      <_AutomateOldText>@(_AutomatePrevious)</_AutomateOldText>
+      <_AutomateNewText>@(_AutomateCurrent)</_AutomateNewText>
+      <_AutomateInputsChanged Condition="!$([System.String]::Equals('$(_AutomateOldText)', '$(_AutomateNewText)'))">true</_AutomateInputsChanged>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_AutomateInputsChanged)' == 'true'">
+      <CustomAdditionalCompileInputs Include="$(_AutomateManifest).changed" />
+    </ItemGroup>
+    <!-- A failed build can leave obj and bin on different revisions. Retry even when
+         the user reverts the edit before rebuilding or removes the final source. -->
+    <WriteLinesToFile File="$(_AutomateManifest)" Lines="pending" Overwrite="true"
+                      Condition="'$(_AutomateInputsChanged)' == 'true' and '$(SkipCompilerExecution)' != 'true'" />
   </Target>
-  <Target Name="AutomateRecordInputs" AfterTargets="CoreCompile"
-          Condition="'$(_AutomateManifest)' != '' and '$(SkipCompilerExecution)' != 'true'">
-    <WriteLinesToFile File="$(_AutomateManifest)" Lines="@(_AutomateCurrent)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+
+  <!-- A new assembly can match the previous one in both timestamp and byte count.
+       Ensure that the actual compilation result reaches bin in that case. -->
+  <Target Name="AutomateCopyChangedAssembly" BeforeTargets="CopyFilesToOutputDirectory"
+          Condition="'$(_AutomateInputsChanged)' == 'true'">
+    <PropertyGroup>
+      <_AutomateSkipUnchanged>$(SkipCopyUnchangedFiles)</_AutomateSkipUnchanged>
+      <SkipCopyUnchangedFiles>false</SkipCopyUnchangedFiles>
+    </PropertyGroup>
+  </Target>
+  <Target Name="AutomateRecordInputs" AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(_AutomateInputsChanged)' == 'true'">
+    <PropertyGroup>
+      <SkipCopyUnchangedFiles>$(_AutomateSkipUnchanged)</SkipCopyUnchangedFiles>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_AutomateManifest)" Lines="@(_AutomateCurrent)" Overwrite="true"
+                      Condition="'$(SkipCompilerExecution)' != 'true'" />
   </Target>
 </Project>

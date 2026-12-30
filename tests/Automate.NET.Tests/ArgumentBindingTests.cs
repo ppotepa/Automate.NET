@@ -9,7 +9,7 @@ namespace Automate.NET.Tests;
 public sealed class ArgumentBindingTests
 {
     private static string Translate(string source) =>
-        ProcessBindings.Translate(source, ["ACTIVE"], experimentalAwait: false, experimentalArguments: true);
+        ProcessBindings.Translate(source, ["ACTIVE"], BindingExperiments.Arguments);
 
     [Test]
     public void Only_unquoted_whole_arguments_reference_variables()

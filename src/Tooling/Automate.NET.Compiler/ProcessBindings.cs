@@ -11,15 +11,23 @@ public sealed class BindingSyntaxException(int line, int column, string message)
     public int Column { get; } = column;
 }
 
+[Flags]
+public enum BindingExperiments
+{
+    None = 0,
+    Await = 1,
+    Pair = 2,
+    Arguments = 4
+}
+
 public static class ProcessBindings
 {
     // Let the C# lexer decide which lines are active code. A textual search alone
     // would also rewrite comments, raw strings and disabled preprocessor regions.
     public static string Translate(string source, IEnumerable<string>? defines = null)
-        => Translate(source, defines, experimentalAwait: false);
+        => Translate(source, defines, BindingExperiments.None);
 
-    public static string Translate(string source, IEnumerable<string>? defines, bool experimentalAwait,
-        bool experimentalPair = false, bool experimentalArguments = false)
+    public static string Translate(string source, IEnumerable<string>? defines, BindingExperiments experiments)
     {
         if (!source.Contains(":=", StringComparison.Ordinal))
             return source;
@@ -39,7 +47,7 @@ public static class ProcessBindings
 
             int position = token.Span.End;
             SkipSpace(source, ref position, line.End);
-            if (experimentalPair && token.Text == "parallel" && position < line.End && source[position] == '(')
+            if (experiments.HasFlag(BindingExperiments.Pair) && token.Text == "parallel" && position < line.End && source[position] == '(')
             {
                 if (TryPair(source, line, token, position, options) is TextChange pair)
                 {
@@ -53,9 +61,9 @@ public static class ProcessBindings
 
             position += 2;
             SkipSpace(source, ref position, line.End);
-            changes.Add(experimentalAwait && position < line.End && source[position] != '$'
+            changes.Add(experiments.HasFlag(BindingExperiments.Await) && position < line.End && source[position] != '$'
                 ? ParseAwait(source, line, token, position, options)
-                : ParseBinding(source, line, token, position, experimentalArguments));
+                : ParseBinding(source, line, token, position, experiments.HasFlag(BindingExperiments.Arguments)));
             consumed = line.End;
         }
         return changes.Count == 0 ? source : text.WithChanges(changes).ToString();

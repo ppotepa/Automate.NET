@@ -7,7 +7,7 @@ namespace Automate.NET.Tests;
 public sealed class AwaitBindingTests
 {
     private static string Translate(string source) =>
-        ProcessBindings.Translate(source, ["ACTIVE"], experimentalAwait: true);
+        ProcessBindings.Translate(source, ["ACTIVE"], BindingExperiments.Await);
 
     [Test]
     public void The_default_grammar_still_rejects_non_process_bindings()
