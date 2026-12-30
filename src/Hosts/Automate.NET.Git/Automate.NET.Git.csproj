@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageDescription>Typed local Git repository reports for C# and Automate.NET programs.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Automate.NET.Hosting/Automate.NET.Hosting.csproj" />
+  </ItemGroup>
+</Project>

@@ -3,6 +3,7 @@
   <ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk" /><PackageReference Include="NUnit" /><PackageReference Include="NUnit3TestAdapter" /><PackageReference Include="NUnit.Analyzers" /><PackageReference Include="coverlet.collector" /><PackageReference Include="Microsoft.Extensions.DependencyInjection" /></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Hosts/Automate.NET.Hosting/Automate.NET.Hosting.csproj" />
+    <ProjectReference Include="../../src/Hosts/Automate.NET.Git/Automate.NET.Git.csproj" />
     <ProjectReference Include="../../src/Hosts/Automate.NET.LanguageServer/Automate.NET.LanguageServer.csproj" />
     <ProjectReference Include="../../src/Tooling/Automate.NET.SDK/Automate.NET.SDK.csproj" />
     <ProjectReference Include="../../src/Tooling/Automate.NET.Compiler/Automate.NET.Compiler.csproj" />

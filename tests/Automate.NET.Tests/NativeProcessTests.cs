@@ -97,7 +97,7 @@ public sealed class NativeProcessTests
     }
 
     [Test]
-    public async Task Runner_cancels_the_process_tree()
+    public void Runner_cancels_the_process_tree()
     {
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
         Assert.ThrowsAsync<TaskCanceledException>(async () => await RunFixtureAsync(cancellation.Token, "sleep", "5000"));
