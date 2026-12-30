@@ -1,0 +1,3 @@
+dotnet := $dotnet --version;
+git := $git --version;
+Console.WriteLine($".NET {dotnet}, {git}");

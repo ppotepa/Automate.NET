@@ -1,0 +1,3 @@
+version := $git describe --always --tags;
+count := $git rev-list --count HEAD;
+Console.WriteLine($"{version}+build.{count}");

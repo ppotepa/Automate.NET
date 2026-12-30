@@ -1,0 +1,1 @@
+LOAD JSON FROM {samples/repo-pulse/pulse.config.json}, THEN GET TEXT AT "title", THEN SAY.

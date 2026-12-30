@@ -1,0 +1,2 @@
+LIST FILES IN {demo} WITH "*.auto", THEN SUM BY Length INTO [size].
+SAY "[size]".

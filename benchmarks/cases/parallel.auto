@@ -1,0 +1,8 @@
+COLLECT "demo/hello.auto", "demo/records.auto", "demo/pipeline.auto" INTO [paths].
+FOR EACH [path] IN [paths], PARALLEL 2, COLLECT INTO [counts], DO
+    GET TEXT FROM [path], THEN COUNT INTO [count].
+    YIELD [count].
+END FOR.
+FOR EACH [n] IN [counts], DO
+    SAY "[n]".
+END FOR.

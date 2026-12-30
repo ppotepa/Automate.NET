@@ -1,0 +1,6 @@
+using System.Xml.Linq;
+
+sdk := $dotnet --version;
+target := $git show HEAD:Directory.Build.props;
+var tfm = XDocument.Parse(target).Descendants("TargetFramework").First().Value;
+Console.WriteLine($"SDK {sdk}, targeting {tfm}");

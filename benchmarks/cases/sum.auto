@@ -1,0 +1,2 @@
+COLLECT 3, 5, 2, 8, THEN FILTER WHERE IT > 2, THEN SUM INTO [total].
+SAY "[total]".

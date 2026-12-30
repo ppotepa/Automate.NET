@@ -8,6 +8,10 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- An experimental, opt-in C# extension for trusted .NET 8 projects. The `Automate.NET.Build` package compiles `.autocs` process bindings alongside C# and maps diagnostics back to the source file.
+- `AutomateProcess.CaptureAsync` for separate process arguments, trimmed stdout, cancellation and optional host policies. A nonzero exit raises `AUTO-PROC-004`. The existing script `RUN` still returns a typed result.
+- A runnable C# repository report and a token comparison suite with 30 programs, 12 script comparisons and two tokenizers.
+
 - Zero-role `IQuery<TResult>` verbs for context-backed queries such as `GET PRINCIPAL`.
 - `REQUIRE` assertions with stable `AUTO-RUN-040` runtime diagnostics.
 - Stable `AUTO-PROC-002` diagnostics for native-process start failures.

@@ -1,0 +1,9 @@
+DEFINE FUNCTION TONE, WHAT [ok] AS BOOLEAN, RETURNING TEXT, DO
+    IF [ok], THEN
+        RETURN "ok".
+    END IF.
+    RETURN "warn".
+END FUNCTION.
+
+TONE WHAT true INTO [label].
+SAY [label].

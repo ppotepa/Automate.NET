@@ -1,0 +1,13 @@
+CREATE PROCESS FROM "git" WITH "rev-parse", "--abbrev-ref", "HEAD" INTO [branchSpec], THEN RUN [branchSpec] INTO [branchRun].
+TRANSFORM [branchRun.StdOut] USING TRIM INTO [branch].
+CREATE PROCESS FROM "git" WITH "log", "-1", "--format=%h" INTO [headSpec], THEN RUN [headSpec] INTO [headRun].
+TRANSFORM [headRun.StdOut] USING TRIM INTO [head].
+CREATE PROCESS FROM "git" WITH "log", "-1", "--format=%s" INTO [subjectSpec], THEN RUN [subjectSpec] INTO [subjectRun].
+TRANSFORM [subjectRun.StdOut] USING TRIM INTO [headSubject].
+CREATE PROCESS FROM "git" WITH "rev-list", "--count", "HEAD" INTO [countSpec], THEN RUN [countSpec] INTO [countRun].
+TRANSFORM [countRun.StdOut] USING TRIM INTO [commitText].
+CREATE PROCESS FROM "git" WITH "log", "--max-parents=0", "--format=%as", "HEAD" INTO [firstSpec], THEN RUN [firstSpec] INTO [firstRun].
+TRANSFORM [firstRun.StdOut] USING TRIM INTO [firstDay].
+CREATE PROCESS FROM "git" WITH "log", "-1", "--format=%as" INTO [lastSpec], THEN RUN [lastSpec] INTO [lastRun].
+TRANSFORM [lastRun.StdOut] USING TRIM INTO [lastDay].
+SAY "[branch] [head] [headSubject] [commitText] [firstDay] [lastDay]".

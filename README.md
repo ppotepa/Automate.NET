@@ -4,6 +4,8 @@
 
 Automate.NET uses short English sentences to work with files, JSON, HTTP, processes and collections. Write a workflow in a `.auto` file and use the CLI to check its types, see which .NET operations it calls and review the capabilities it needs.
 
+Already writing C#? Try the [experimental C# extension](#experimental-c-extension) in a trusted .NET 8 project. The [benchmarks](benchmarks/README.md) compare it with standalone C# and reusable helpers.
+
 [Quick start](#quick-start) · [Compare with C#](#read-json-in-automatenet-and-c) · [Examples](#projects-and-examples) · [Embed the engine](#embed-the-engine-in-c) · [Documentation](docs/README.md)
 
 ```auto
@@ -133,6 +135,20 @@ Manifest paths resolve relative to the manifest. Paths used by the running scrip
 | [Native processes](demo/native-process.auto) | Capture output and check process results |
 | [Showcase](demo/showcase.auto) | Combine functions, JSON, parallel loops and failure handling |
 | [Repository dashboard](samples/repo-pulse/README.md) | Build HTML, Markdown and JSON reports across multiple source files |
+
+## Experimental C# extension
+
+The checkout includes a [C# version of the repository report](samples/repo-pulse-csharp/Program.autocs). From the repository root, run `dotnet run --project samples/repo-pulse-csharp` with Git on your path.
+
+```autocs
+branch := $git rev-parse --abbrev-ref HEAD;
+head := $git log -1 --format=%h;
+Console.WriteLine($"{branch} {head}");
+```
+
+Each binding declares a local string, awaits the process and trims its standard output. A nonzero exit throws. Ordinary C# handles the rest. The build translates `.autocs` files to C# before compilation. It leaves `.cs` files untouched.
+
+Only run trusted projects. Compiled C# has the application's permissions. The `.auto` planner and CLI capability flags do not restrict it. See [syntax, packaging and limitations](docs/AUTOCS.md).
 
 ## Embed the engine in C#
 

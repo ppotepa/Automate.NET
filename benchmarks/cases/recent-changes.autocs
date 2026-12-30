@@ -1,0 +1,4 @@
+changes := $git log -5 --format=%s;
+files := $git show --stat --format= HEAD;
+Console.WriteLine(changes);
+Console.WriteLine(files);

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(CliDir)/Automate.NET.*.dll;$(CliDir)/Microsoft.Extensions.*.dll" Condition="'$(CliDir)' != ''" />
+  </ItemGroup>
+
+  <!-- Compile separate top-level programs in a single build, using the SDK's compiler server. -->
+  <Target Name="CompileComparisons" AfterTargets="Build" Condition="'$(CasesDir)' != ''">
+    <ItemGroup>
+      <CaseSource Include="$(CasesDir)/*.cs" />
+    </ItemGroup>
+    <Csc Sources="%(CaseSource.FullPath);$(GeneratedGlobalUsingsFile)"
+         References="@(ReferencePath)"
+         OutputAssembly="$(TargetDir)%(CaseSource.FileName).dll"
+         TargetType="Exe" LangVersion="$(LangVersion)" Nullable="$(Nullable)"
+         Deterministic="true" UseSharedCompilation="true" NoStandardLib="true" />
+  </Target>
+</Project>

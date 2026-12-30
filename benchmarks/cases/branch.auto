@@ -1,0 +1,3 @@
+RUN {git} WITH "rev-parse", "--abbrev-ref", "HEAD" INTO [r].
+REQUIRE [r] IS OK.
+TRANSFORM [r.StdOut] USING TRIM, THEN SAY.

@@ -4,6 +4,8 @@ This directory contains maintained technical documentation for Automate.NET. Eac
 
 ## Documentation map
 
+- [Experimental C# extension](AUTOCS.md) covers compiled projects, process bindings and diagnostics. [Token benchmarks](../benchmarks/README.md) describes the runnable comparison.
+
 | Document | Owns |
 | --- | --- |
 | [`LANGUAGE.md`](LANGUAGE.md) | Human-oriented language surface: sentence shape, canonical roles, pipelines, conditions, definitions, predicates, and standard vocabulary. |
