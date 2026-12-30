@@ -17,7 +17,15 @@ public sealed record RuntimeResult(RuntimeState State, IReadOnlyList<RuntimeDiag
 
 public sealed class BoundExecutor : IDisposable
 {
-    private readonly IServiceProvider? _services; private readonly ValueConversionRegistry _conversions; private readonly PredicateRegistry _predicates; private readonly ICapabilityPolicy _capabilities; private readonly ExecutionPolicy _policy; private readonly OperatorEvaluatorRegistry _operatorEvaluators; private readonly IExecutionObserver _observer; private readonly SemaphoreSlim _observerGate = new(1, 1); private readonly AsyncLocal<ExecutionRun?> _run = new();
+    private readonly IServiceProvider? _services;
+    private readonly ValueConversionRegistry _conversions;
+    private readonly PredicateRegistry _predicates;
+    private readonly ICapabilityPolicy _capabilities;
+    private readonly ExecutionPolicy _policy;
+    private readonly OperatorEvaluatorRegistry _operatorEvaluators;
+    private readonly OperationExecutor _operations;
+    private readonly AsyncLocal<ExecutionRun?> _run = new();
+
     public BoundExecutor(ValueConversionRegistry conversions, PredicateRegistry predicates, ICapabilityPolicy capabilities, IServiceProvider? services = null, ExecutionPolicy? policy = null, OperatorEvaluatorRegistry? operatorEvaluators = null, IExecutionObserver? observer = null)
     {
         _conversions = conversions;
@@ -26,7 +34,7 @@ public sealed class BoundExecutor : IDisposable
         _services = services;
         _policy = policy ?? new ExecutionPolicy();
         _operatorEvaluators = operatorEvaluators ?? new OperatorEvaluatorRegistry();
-        _observer = observer ?? NullExecutionObserver.Instance;
+        _operations = new OperationExecutor(_capabilities, _policy, observer, services);
     }
 
     public async ValueTask<RuntimeResult> ExecuteAsync(BoundScript script, RuntimeState? state = null, CancellationToken cancellationToken = default)
@@ -46,7 +54,7 @@ public sealed class BoundExecutor : IDisposable
                     diagnostics.Add(new("AUTO-RUN-010", $"Capability '{capability}' is required by the program."));
             if (diagnostics.Count > 0)
                 return new(state, diagnostics, run.Snapshot());
-            await PublishAsync(new ExecutionEvent(NextSequence(), ExecutionEventKind.RunStarted));
+            await _operations.PublishAsync(new ExecutionEvent(run.NextSequence(), ExecutionEventKind.RunStarted));
             try
             {
                 foreach (BoundStatement statement in script.Statements)
@@ -58,7 +66,7 @@ public sealed class BoundExecutor : IDisposable
             catch (KeyNotFoundException ex) { diagnostics.Add(new("AUTO-RUN-031", ex.Message, FailureSpanOf(ex))); }
             catch (ExecutionFailureException ex) { diagnostics.Add(new(ex.Code, ex.Message, FailureSpanOf(ex))); }
             catch (Exception ex) { diagnostics.Add(new("AUTO-RUN-001", ex.Message, FailureSpanOf(ex))); }
-            await PublishAsync(new ExecutionEvent(NextSequence(), ExecutionEventKind.RunCompleted, Success: diagnostics.Count == 0, Duration: TimeSpan.Zero, Error: diagnostics.FirstOrDefault()?.Message));
+            await _operations.PublishAsync(new ExecutionEvent(run.NextSequence(), ExecutionEventKind.RunCompleted, Success: diagnostics.Count == 0, Duration: TimeSpan.Zero, Error: diagnostics.FirstOrDefault()?.Message));
             return new(state, diagnostics, run.Snapshot());
         }
         finally
@@ -354,9 +362,7 @@ public sealed class BoundExecutor : IDisposable
     }
     private async ValueTask ExecuteSentence(BoundSentence sentence, RuntimeState state, CancellationToken ct)
     {
-        foreach (string capability in sentence.Implementation.Capabilities)
-            if (!_capabilities.IsAllowed(capability))
-                throw new UnauthorizedAccessException($"Capability '{capability}' is required by {sentence.Verb.Name}.");
+        _operations.ValidateCapabilities(sentence.Implementation);
         object?[] args = new object?[sentence.Pattern.Constructor.Parameters.Count];
         foreach (ParameterDescriptor parameter in sentence.Pattern.Constructor.Parameters)
         {
@@ -368,134 +374,16 @@ public sealed class BoundExecutor : IDisposable
             BoundRole? role = sentence.Roles.FirstOrDefault(x => x.Slot.Position == parameter.Position);
             args[parameter.Position] = role is null ? parameter.IsOptional ? parameter.DefaultValue : Default(parameter.ParameterType) : MaterializeRole(role, parameter, state);
         }
-        ValidateScopedCapabilities(sentence, args);
-        int attempts = _policy.AttemptsFor(sentence.Implementation.Traits);
-        int used = 0;
-        Exception? last = null;
-        DateTimeOffset started = DateTimeOffset.UtcNow;
-        var timer = System.Diagnostics.Stopwatch.StartNew();
-        await PublishAsync(new ExecutionEvent(NextSequence(), ExecutionEventKind.StageStarted, Verb: sentence.Verb.Name, Implementation: sentence.Implementation.ImplementationType.FullName));
-        for (int attempt = 1; attempt <= attempts; attempt++)
-        {
-            used = attempt;
-            CancellationTokenSource? timeout = CreateTimeout(ct, _policy.TimeoutFor(sentence.Implementation.Traits));
-            try
+        ExecutionRun run = _run.Value ?? throw new InvalidOperationException("No execution run is active.");
+        await _operations.ExecuteStageAsync(
+            run, sentence.Implementation, sentence.Pattern.Constructor, args, state, result =>
             {
-                CancellationToken token = timeout?.Token ?? ct;
-                object? result = await InvokeSentenceAttempt(sentence, args, state, token).ConfigureAwait(false);
                 state.PipelineValue = result;
                 StoreOutputs(sentence, result, state);
                 if (sentence.ResultAlias is { Length: > 0 } alias)
                     state.SetVariable(alias, result);
-                timer.Stop();
-                AddTrace(new(NextSequence(), "sentence", sentence.Verb.Name, sentence.Implementation.ImplementationType.FullName, started, timer.Elapsed, true, used, sentence.ResultType.FullName, sentence.Implementation.Capabilities, sentence.Implementation.Traits));
-                await PublishAsync(new ExecutionEvent(NextSequence(), ExecutionEventKind.StageCompleted, Verb: sentence.Verb.Name, Implementation: sentence.Implementation.ImplementationType.FullName, Success: true, Attempts: used, Duration: timer.Elapsed, Detail: sentence.Verb.Name));
-                return;
-            }
-            catch (OperationCanceledException) when (timeout is not null && timeout.IsCancellationRequested && !ct.IsCancellationRequested)
-            {
-                last = new ExecutionFailureException("AUTO-RUN-021", $"Stage '{sentence.Verb.Name}' exceeded its execution timeout.");
-                break;
-            }
-            catch (Exception ex) when (attempt < attempts && ex is not OperationCanceledException && ex is not UnauthorizedAccessException) { last = ex; if (_policy.RetryDelay > TimeSpan.Zero) await Task.Delay(_policy.RetryDelay, ct).ConfigureAwait(false); }
-            catch (Exception ex) { last = ex; break; }
-            finally { timeout?.Dispose(); }
-        }
-        timer.Stop();
-        AddTrace(new(NextSequence(), "sentence", sentence.Verb.Name, sentence.Implementation.ImplementationType.FullName, started, timer.Elapsed, false, used, sentence.ResultType.FullName, sentence.Implementation.Capabilities, sentence.Implementation.Traits, last?.Message));
-        await PublishAsync(new ExecutionEvent(NextSequence(), ExecutionEventKind.StageCompleted, Verb: sentence.Verb.Name, Implementation: sentence.Implementation.ImplementationType.FullName, Success: false, Attempts: used, Duration: timer.Elapsed, Detail: sentence.Verb.Name, Error: last?.Message));
-        throw last ?? new InvalidOperationException("Execution failed.");
-    }
-    private async ValueTask PublishAsync(ExecutionEvent item)
-    {
-        _ = CurrentRun();
-        await _observerGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            await _observer.OnEventAsync(item).ConfigureAwait(false);
-        }
-        catch { }
-        finally { _observerGate.Release(); }
-    }
-    private int NextSequence() => Interlocked.Increment(ref CurrentRun().Sequence);
-    private void AddTrace(ExecutionTraceEntry entry)
-    {
-        ExecutionRun run = CurrentRun();
-        lock (run.TraceGate)
-            run.Trace.Add(entry);
-    }
-    private ExecutionRun CurrentRun() => _run.Value ?? throw new InvalidOperationException("No execution run is active.");
-
-    private sealed class ExecutionRun
-    {
-        public List<ExecutionTraceEntry> Trace { get; } = [];
-        public object TraceGate { get; } = new();
-        public int Sequence;
-
-        public ExecutionTraceEntry[] Snapshot()
-        {
-            lock (TraceGate)
-                return Trace.OrderBy(x => x.Sequence).ToArray();
-        }
-
-    }
-    private async ValueTask<object?> InvokeSentenceAttempt(BoundSentence sentence, object?[] args, RuntimeState state, CancellationToken token)
-    {
-        IExecutionTransaction? transaction = null;
-        if (sentence.Implementation.Traits.Contains(ExecutionTrait.Transactional))
-        {
-            ITransactionCoordinator? coordinator = _services?.GetService(typeof(ITransactionCoordinator)) as ITransactionCoordinator;
-            if (coordinator is null && _policy.RequireTransactionCoordinatorForTransactional)
-                throw new InvalidOperationException($"Transactional implementation '{sentence.Implementation.ImplementationType.FullName}' requires ITransactionCoordinator.");
-            if (coordinator is not null)
-                transaction = await coordinator.BeginAsync(sentence.Implementation.StableId, token).ConfigureAwait(false);
-        }
-        try
-        {
-            object verb = sentence.Pattern.Constructor.Activator(args);
-            var context = new VerbExecutionContext(_services, state.Variables, state.PipelineValue, transaction);
-            object? result = await sentence.Implementation.Invoker(verb, context, token).ConfigureAwait(false);
-            if (transaction is not null)
-                await transaction.CommitAsync(token).ConfigureAwait(false);
-            return result;
-        }
-        catch { if (transaction is not null) { try { await transaction.RollbackAsync(token).ConfigureAwait(false); } catch { } } throw; }
-        finally { if (transaction is not null) await transaction.DisposeAsync().ConfigureAwait(false); }
-    }
-    private void ValidateScopedCapabilities(BoundSentence sentence, object?[] args)
-    {
-        if (_capabilities is not IScopedCapabilityPolicy scoped)
-            return;
-        foreach (string capability in sentence.Implementation.Capabilities)
-        {
-            if (scoped.IsAllowed(capability, null))
-                continue;
-            bool allowed = sentence.Pattern.Constructor.Parameters.Where(parameter => !parameter.IsService).Select(parameter => args[parameter.Position]).Any(resource => ResourceAllowed(scoped, capability, resource));
-            if (!allowed)
-                throw new UnauthorizedAccessException($"Capability '{capability}' is not allowed for resources used by {sentence.Verb.Name}.");
-        }
-    }
-    private static bool ResourceAllowed(IScopedCapabilityPolicy scoped, string capability, object? resource)
-    {
-        if (resource is null)
-            return false;
-        if (scoped.IsAllowed(capability, resource))
-            return true;
-        if (resource is string or byte[] or ReadOnlyMemory<byte>)
-            return false;
-        if (resource is IEnumerable enumerable)
-            foreach (object? item in enumerable)
-                if (ResourceAllowed(scoped, capability, item))
-                    return true;
-        return false;
-    }
-    private static CancellationTokenSource? CreateTimeout(CancellationToken parent, TimeSpan? duration)
-    {
-        if (duration is null || duration <= TimeSpan.Zero)
-            return null;
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(parent);
-        cts.CancelAfter(duration.Value);
-        return cts;
+                return result;
+            }, ct).ConfigureAwait(false);
     }
     private object? MaterializeRole(BoundRole role, ParameterDescriptor parameter, RuntimeState state)
     {
@@ -1117,5 +1005,5 @@ public sealed class BoundExecutor : IDisposable
         public object? Value { get; } = value;
     }
 
-    public void Dispose() => _observerGate.Dispose();
+    public void Dispose() => _operations.Dispose();
 }

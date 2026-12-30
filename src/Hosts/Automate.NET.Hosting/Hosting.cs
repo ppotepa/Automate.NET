@@ -82,6 +82,7 @@ public static class AutomateHostingExtensions
         services.AddTransient(sp => new AutomateParser(sp.GetRequiredService<LanguageSnapshot>(), sp.GetRequiredService<AutomateLexer>()));
         services.AddTransient(sp => new SemanticBinder(sp.GetRequiredService<LanguageSnapshot>(), sp.GetRequiredService<ValueResolverRegistry>(), sp.GetRequiredService<ValueConversionRegistry>(), sp.GetRequiredService<PredicateRegistry>(), sp));
         services.AddTransient(sp => new BoundExecutor(sp.GetRequiredService<ValueConversionRegistry>(), sp.GetRequiredService<PredicateRegistry>(), sp.GetRequiredService<ICapabilityPolicy>(), sp, sp.GetRequiredService<ExecutionPolicy>(), sp.GetRequiredService<OperatorEvaluatorRegistry>(), sp.GetRequiredService<IExecutionObserver>()));
+        services.AddSingleton<OperationExecutor>();
         services.AddTransient<AutomateEngine>();
         services.AddTransient<AutomateDocumentService>();
         return services;
