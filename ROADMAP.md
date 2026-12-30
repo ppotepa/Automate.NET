@@ -59,11 +59,11 @@ The [comparison suite](benchmarks/README.md) at `b572d59` verified 30 tasks on W
 
 Most of the gain comes from reusing process handling. The six-command report saved 12 tokens over 118 with helpers on `o200k_base`, while the single branch query grew from 15 to 18. The binding misses the 10% category threshold. Keep it opt-in and retain the C# API. These figures do not measure the cost of an entire agent session.
 
-### Cycle 5 — next three experiments
+### Cycle 5 — typed JSON and HTTP
 
-- [ ] 13. Compare typed JSON reads, writes and validation on local fixtures, including malformed input and missing files.
-- [ ] 14. Compare typed HTTP requests on deterministic local responses, including failure and cancellation.
-- [ ] 15. Measure each candidate against reusable helpers on at least three tasks per category. Publish the decision before adding syntax to the supported surface.
+- [x] 13. Compare typed JSON reads, writes and validation on local fixtures, including malformed input and missing files.
+- [x] 14. Compare typed HTTP requests on deterministic local responses, including failure and cancellation.
+- [x] 15. Measure each candidate against reusable helpers on at least three tasks per category. Publish the decision before adding syntax to the supported surface.
 
 ### Cycle 5 — experiment design
 
@@ -73,9 +73,11 @@ Before running the candidate, keep the 30 original tasks as a separate baseline 
 
 Prediction: shared libraries should help multi-step operations more than replacing just `var` and `await`. Expect the latter to save less than 10% at the median. Preserve ties and regressions, report both encodings and keep failed candidates out of the default grammar. Report the shorter of two verified variants separately as a theoretical lower bound, never as the measured effect of syntax.
 
-The first eight fixtures passed on Windows. With `o200k_base`, median savings over the same library were 3.48% for file JSON and 3.11% for HTTP. The BCL already provides a concise HTTP JSON extension, and the proposed helper plus syntax was 3.80% longer at the median than standalone HTTP code. Keep the candidate opt-in. The independent set will use this same grammar and runner.
+The first eight fixtures passed on Windows. With `o200k_base`, median savings over the same library were 3.48% for file JSON and 3.11% for HTTP. The BCL already provides a concise HTTP JSON extension, and the proposed helper plus syntax was 3.80% longer at the median than standalone HTTP code. The five independent tasks then passed with the same grammar, saving 2.94% at the median. Cross-checks using `cl100k_base` were 3.64%, 3.28% and 2.99% respectively. Keep the candidate opt-in. Across all 43 tasks the median remains zero.
 
 ### Cycle 6 — test a domain library
+
+Include tasks from a single hash to a full manifest. Compare standalone C#, C# with a Git command helper, process bindings, C# with the domain package and the same package in extended C#. Expect a domain snapshot to save source in multi-field reports but cost extra work for a single field. Measure its incremental value separately from syntax. Include the number of process launches when interpreting the result.
 
 - [ ] 16. Design a typed Git operation around the repository report and document failure behavior.
 - [ ] 17. Compare the same domain API in C# and `.autocs` with realistic history, including an independent example.
