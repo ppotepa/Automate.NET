@@ -23,11 +23,11 @@ public sealed class GitSnapshotTests
         string path = Path.Combine(_temporary.FullName, "copy with spaces");
         await RunGit("clone", "--shared", "--no-checkout", "--no-tags", "--", RepositoryRoot(), path);
         string revision = await RunGit("-C", path, "rev-parse", "HEAD");
-        await RunGit("-C", path, "update-ref", "refs/heads/snapshot-check", revision);
-        await RunGit("-C", path, "symbolic-ref", "HEAD", "refs/heads/snapshot-check");
+        await RunGit("-C", path, "update-ref", "refs/heads/test/snapshot-check", revision);
+        await RunGit("-C", path, "symbolic-ref", "HEAD", "refs/heads/test/snapshot-check");
 
         GitSnapshot report = await GitRepository.SnapshotAsync(path);
-        Assert.That(report.Branch, Is.EqualTo("snapshot-check"));
+        Assert.That(report.Branch, Is.EqualTo("test/snapshot-check"));
         Assert.That(report.Head, Is.EqualTo(await RunGit("-C", path, "rev-parse", "--short", revision)));
         Assert.That(report.Subject, Is.EqualTo(await RunGit("-C", path, "log", "-1", "--format=%s", revision, "--")));
         Assert.That(report.CommitCount.ToString(CultureInfo.InvariantCulture),
@@ -45,6 +45,27 @@ public sealed class GitSnapshotTests
             Branch = null
         }));
         Assert.That(File.Exists(Path.Combine(path, ".git", "index")), Is.False);
+    }
+
+    [Test]
+    public async Task Refs_named_HEAD_do_not_hide_the_branch_or_turn_detached_into_attached()
+    {
+        string path = Path.Combine(_temporary.FullName, "shadow refs");
+        await RunGit("clone", "--shared", "--no-checkout", "--no-tags", "--", RepositoryRoot(), path);
+        string revision = await RunGit("-C", path, "rev-parse", "HEAD");
+        await RunGit("-C", path, "update-ref", "refs/tags/HEAD", revision);
+        await RunGit("-C", path, "update-ref", "refs/heads/HEAD", revision);
+        await RunGit("-C", path, "symbolic-ref", "HEAD", "refs/heads/HEAD");
+        GitSnapshot attached = await GitRepository.SnapshotAsync(path);
+        Assert.That(attached.Branch, Is.EqualTo("HEAD"));
+
+        await RunGit("-C", path, "update-ref", "--no-deref", "HEAD", revision);
+        GitSnapshot detached = await GitRepository.SnapshotAsync(path);
+        Assert.That(detached.Branch, Is.Null);
+        Assert.That(detached.Head, Is.EqualTo(attached.Head));
+
+        await RunGit("-C", path, "symbolic-ref", "HEAD", "refs/heads/unborn");
+        Assert.ThrowsAsync<ExecutionFailureException>(() => GitRepository.SnapshotAsync(path));
     }
 
     [Test]

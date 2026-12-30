@@ -26,22 +26,41 @@ public static class GitRepository
         Task<string> Log(string format, string limit, string revision) => Git("log", "--no-show-signature", "--no-color",
             "--no-decorate", "--no-notes", "--no-patch", "--format=" + format, limit, revision, "--");
 
+        // Read a digest before the branch, then compare it with the tip captured afterwards.
+        string identity = await Git("rev-parse", "--revs-only", "HEAD", "--symbolic-full-name", "HEAD", "--").ConfigureAwait(false);
+        string[] fields = identity.Split('\n', StringSplitOptions.TrimEntries);
+        const string prefix = "refs/heads/";
+        string? branch;
+        if (fields is [_, "HEAD"])
+            branch = null;
+        else if (fields is [_, string name] && name.StartsWith(prefix, StringComparison.Ordinal) && name != prefix + "HEAD")
+            branch = name[prefix.Length..];
+        else
+        {
+            // A tag or branch named HEAD can suppress the symbolic line even when rev-parse succeeds.
+            string current = await Git("branch", "--no-color", "--show-current").ConfigureAwait(false);
+            branch = current.Length == 0 ? null : current;
+            if (branch is not null && await Git("show-ref", "--verify", "--hash", prefix + branch).ConfigureAwait(false) != fields[0])
+                throw HeadChanged();
+        }
+
         string tip = await Log("%H%x00%h%x00%as%x00%s", "-1", "HEAD").ConfigureAwait(false);
         if (tip.Split('\0', 4) is not [string revision, string head, string day, string subject])
             throw new InvalidDataException("Expected a Git commit with its ID, short ID, author date and subject.");
 
-        string branch = await Git("branch", "--no-color", "--show-current").ConfigureAwait(false);
-        if (await Git("rev-parse", "--verify", "HEAD").ConfigureAwait(false) != revision)
-            throw new InvalidOperationException("Git HEAD changed while reading the branch. Retry the snapshot.");
+        if (revision != fields[0])
+            throw HeadChanged();
 
         // Resolve history from the full ID even if the current branch moves during traversal.
-        string count = await Git("rev-list", "--count", revision, "--").ConfigureAwait(false);
-        string roots = await Log("%as", "--max-parents=0", revision).ConfigureAwait(false);
+        var (count, roots) = await AutomateTasks.BothAsync(
+            () => Git("rev-list", "--count", revision, "--"),
+            () => Log("%as", "--max-parents=0", revision)).ConfigureAwait(false);
         DateOnly firstDay = roots.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(ParseDay).Min();
-        return new GitSnapshot(branch.Length == 0 ? null : branch, head, subject.Trim(),
+        return new GitSnapshot(branch, head, subject.Trim(),
             long.Parse(count, NumberStyles.None, CultureInfo.InvariantCulture), firstDay, ParseDay(day));
     }
 
+    private static InvalidOperationException HeadChanged() => new("Git HEAD changed while reading the branch. Retry the snapshot.");
     private static DateOnly ParseDay(string day) => DateOnly.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
