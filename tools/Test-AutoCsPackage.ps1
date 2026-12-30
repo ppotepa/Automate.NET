@@ -33,17 +33,25 @@ try {
   </ItemGroup>
 </Project>
 "@ | Set-Content -LiteralPath (Join-Path $project 'Smoke.csproj')
-    'static class Regular { public const string Label = "ok"; }' | Set-Content -LiteralPath (Join-Path $project 'Regular.cs')
+    'Console.WriteLine($"ok {Extra.Size(await Probe.GetVersion())}");' | Set-Content -LiteralPath (Join-Path $project 'Regular.cs')
+    $first = Join-Path $project 'Program.autocs'
     @'
-#if DEMO && SECOND
-version := $dotnet --version;
-Console.WriteLine($"{Regular.Label} {Extra.Size(version)}");
+#if DEMO && SECOND && NET8_0_OR_GREATER
+static class Probe
+{
+    public static async Task<string> GetVersion()
+    {
+        version := $dotnet --version;
+        return version;
+    }
+}
 #else
 #error Missing project symbols
 #endif
-'@ | Set-Content -LiteralPath (Join-Path $project 'Program.autocs')
+'@ | Set-Content -LiteralPath $first
     $second = Join-Path $project 'nested folder/Program.autocs'
-    'static class Extra { public static int Size(string arg) => arg.Length; }' | Set-Content -LiteralPath $second
+    $extraSource = 'static class Extra { public static int Size(string arg) => arg.Length; }'
+    $extraSource | Set-Content -LiteralPath $second
 
     @"
 <configuration>
@@ -75,7 +83,23 @@ Console.WriteLine($"{Regular.Label} {Extra.Size(version)}");
             throw "Expected $($case.Diagnostic) in the second source line. $log"
         }
     }
-    Write-Output "Package $packageVersion passed mixed-source, symbol and diagnostic tests in $workspace"
+
+    # Keep the C# entry point unchanged. Removing one source, then the last source,
+    # must invalidate the previous assembly without a clean or a project edit.
+    $extraSource | Set-Content -LiteralPath $second
+    foreach ($source in $second, $first) {
+        dotnet build $project --artifacts-path $output --no-restore -c Release
+        if ($LASTEXITCODE) { throw 'Incremental consumer build failed.' }
+        Rename-Item -LiteralPath $source -NewName 'Program.disabled'
+        $log = dotnet build $project --artifacts-path $output --no-restore -c Release 2>&1 | Out-String
+        if (!$LASTEXITCODE -or $log -notmatch 'Regular\.cs\(1,\d+\).*error CS0103') {
+            throw "Expected a missing symbol after removing $source. $log"
+        }
+        if ($source -eq $second) {
+            $extraSource | Set-Content -LiteralPath (Join-Path $project 'Extra.cs')
+        }
+    }
+    Write-Output "Package $packageVersion passed mixed-source, symbol, diagnostic and removal tests in $workspace"
 }
 finally {
     $env:NUGET_PACKAGES = $previousCache

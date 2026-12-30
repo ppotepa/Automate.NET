@@ -5,7 +5,9 @@
   <ItemGroup>
     <_AutomateSource Include="**/*.autocs" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
   </ItemGroup>
-  <Target Name="AutomateTranslate" BeforeTargets="CoreCompile" Condition="'@(_AutomateSource)' != ''">
+  <!-- Register generated files before MSBuild fingerprints @(Compile). Otherwise deleting
+       an .autocs source can leave the previous assembly up to date. -->
+  <Target Name="AutomateTranslate" BeforeTargets="BeforeCompile;CoreCompile" Condition="'@(_AutomateSource)' != ''">
     <!-- The checkout sample references the compiler project. Installed projects use the bundled tool. -->
     <MSBuild Projects="$(AutomateCompilerProject)" Targets="GetTargetPath" Condition="'$(AutomateCompilerProject)' != ''">
       <Output TaskParameter="TargetOutputs" ItemName="_CompilerPath" />
@@ -27,5 +29,29 @@
       <Compile Include="@(_AutomateSource->'%(Generated)')" />
       <FileWrites Include="@(_AutomateSource->'%(Generated)')" />
     </ItemGroup>
+  </Target>
+
+  <!-- Equal timestamps are common on exFAT. Compare generated content with the last
+       successful compile, including a transition from one binding file to none. -->
+  <Target Name="AutomateCheckInputs" BeforeTargets="CoreCompile" DependsOnTargets="AutomateTranslate"
+          Condition="'@(_AutomateSource)' != '' or Exists('$(IntermediateOutputPath)Automate.inputs')">
+    <PropertyGroup>
+      <_AutomateManifest>$(IntermediateOutputPath)Automate.inputs</_AutomateManifest>
+    </PropertyGroup>
+    <GetFileHash Files="@(_AutomateSource->'%(Generated)')" Condition="'@(_AutomateSource)' != ''">
+      <Output TaskParameter="Items" ItemName="_AutomateHashed" />
+    </GetFileHash>
+    <ReadLinesFromFile File="$(_AutomateManifest)">
+      <Output TaskParameter="Lines" ItemName="_AutomatePrevious" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_AutomateCurrent Include="@(_AutomateHashed->'%(FileHash)')" />
+      <CustomAdditionalCompileInputs Include="$(_AutomateManifest).changed" Condition="'@(_AutomatePrevious)' != '@(_AutomateCurrent)'" />
+      <FileWrites Include="$(_AutomateManifest)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="AutomateRecordInputs" AfterTargets="CoreCompile"
+          Condition="'$(_AutomateManifest)' != '' and '$(SkipCompilerExecution)' != 'true'">
+    <WriteLinesToFile File="$(_AutomateManifest)" Lines="@(_AutomateCurrent)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 </Project>
