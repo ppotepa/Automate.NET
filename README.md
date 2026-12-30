@@ -1,8 +1,10 @@
 # Automate.NET
 
-**Write typed automation scripts for .NET. Check the code and inspect its execution plan before you run it.**
+**Write typed automation scripts for .NET. Inspect the execution plan before you run them.**
 
-Automate.NET uses short English sentences to work with files, JSON, HTTP, processes and collections. Each operation binds to a typed .NET implementation. You can write scripts in `.auto` files, embed the engine in a .NET application, or extend the language with C# modules.
+Automate.NET uses short English sentences to work with files, JSON, HTTP, processes and collections. Write a workflow in a `.auto` file and use the CLI to check its types, see which .NET operations it calls and review the capabilities it needs.
+
+[Quick start](#quick-start) · [Compare with C#](#read-json-in-automatenet-and-c) · [Examples](#projects-and-examples) · [Embed the engine](#embed-the-engine-in-c) · [Documentation](docs/README.md)
 
 ```auto
 LIST FILES IN {demo} WITH "*.auto",
@@ -15,7 +17,19 @@ This script prints `Found 5 scripts.` in the current checkout. The comma and `TH
 
 ## Quick start
 
-Install the .NET 8 SDK or a newer SDK with the .NET 8 runtime. From the repository root, install the `Automate.NET.Cli` global tool from source.
+Install the .NET 8 SDK or a newer SDK with the .NET 8 runtime. To try the language without installing a global tool, clone the repository and run the smallest example.
+
+```sh
+git clone https://github.com/ppotepa/Automate.NET.git
+cd Automate.NET
+dotnet run --project src/Hosts/Automate.NET.Cli -- run demo/hello.auto
+```
+
+The script prints `Hello from Automate.NET.`. Run the remaining examples from the repository root so their relative paths resolve correctly.
+
+### Install the CLI
+
+The installer builds the `Automate.NET.Cli` package from your checkout and installs or updates the global `automate` command.
 
 **Windows PowerShell**
 
@@ -29,7 +43,9 @@ Install the .NET 8 SDK or a newer SDK with the .NET 8 runtime. From the reposito
 bash ./install.sh
 ```
 
-Run the [demo project](demo/README.md) from the repository root.
+### Check, plan and run
+
+Try the [demo project](demo/README.md).
 
 ```sh
 automate check demo
@@ -41,7 +57,37 @@ automate run demo
 - **plan** shows the selected operations, bindings and required capabilities as JSON. When consuming the plan programmatically, check its `Success` field.
 - **run** executes the program. The demo reads a local file, processes JSON, and recovers from a missing optional file.
 
-Use `automate --help` for the command list. To explore the installed vocabulary, try `automate verbs`, `automate verb GET` and `automate modules`.
+To see just the plan status and required capabilities in PowerShell, select those fields from the JSON.
+
+```powershell
+automate plan demo | ConvertFrom-Json | Select-Object Success, RequiredCapabilities
+```
+
+The demo requires `filesystem.read`. A successful check means the program binds correctly. File access and other permissions are enforced when the program runs.
+
+## Read JSON in Automate.NET and C#
+
+Both examples read the title from the [repository dashboard configuration](samples/repo-pulse/pulse.config.json) and print `Automate.NET repository pulse`.
+
+**Automate.NET** · Save this as `title.auto` and run `automate run title.auto`.
+
+```auto
+LOAD JSON FROM {samples/repo-pulse/pulse.config.json},
+THEN GET TEXT AT "title",
+THEN SAY.
+```
+
+**C#** · The same task in a .NET console app with implicit usings enabled.
+
+```csharp
+using System.Text.Json.Nodes;
+
+var text = await File.ReadAllTextAsync("samples/repo-pulse/pulse.config.json");
+var config = JsonNode.Parse(text);
+Console.WriteLine(config?["title"]);
+```
+
+In the script, the result of `LOAD JSON` supplies the input to `GET TEXT`. The engine uses that input type to select the JSON operation. Run `automate explain title.auto` to see the formatted source and the selected implementations.
 
 ## Run a process
 
@@ -67,7 +113,18 @@ The process receives two separate arguments. The script checks its exit code bef
 
 ## Projects and examples
 
-An [`automate.json` manifest](demo/automate.json) selects the entry script, shared sources and execution settings. Source files run in manifest order, followed by the entry file. Relative paths in scripts resolve against the working directory.
+For a single file, pass its path directly to `automate run`. For a project, pass the directory containing [`automate.json`](demo/automate.json). The engine combines the listed sources and entry script into one program.
+
+The [repository dashboard manifest](samples/repo-pulse/automate.json) loads shared reporting tasks before the main script. Its file list looks like this.
+
+```json
+{
+  "entry": "pulse.auto",
+  "sources": ["lib/report.auto"]
+}
+```
+
+Manifest paths resolve relative to the manifest. Paths used by the running script resolve relative to the working directory. Try `automate check samples/repo-pulse` to validate both files without running tests or contacting external services.
 
 | Example | What it demonstrates |
 | --- | --- |
@@ -77,9 +134,47 @@ An [`automate.json` manifest](demo/automate.json) selects the entry script, shar
 | [Showcase](demo/showcase.auto) | Combine functions, JSON, parallel loops and failure handling |
 | [Repository dashboard](samples/repo-pulse/README.md) | Build HTML, Markdown and JSON reports across multiple source files |
 
+## Embed the engine in C#
+
+Reference [`Automate.NET.Hosting`](src/Hosts/Automate.NET.Hosting/Automate.NET.Hosting.csproj) from a .NET 8 console project with implicit usings enabled. The following program runs the same `title.auto` script with a host that grants only file reads.
+
+```csharp
+using Automate.NET.Hosting;
+using Automate.NET.Runtime;
+using Microsoft.Extensions.DependencyInjection;
+
+using var host = AutomateHost.Create(new AutomateOptions
+{
+    AllowedCapabilities = new HashSet<string> { "filesystem.read" }
+});
+var engine = host.GetRequiredService<AutomateEngine>();
+var source = await File.ReadAllTextAsync("title.auto");
+var result = await engine.RunAsync(source);
+foreach (var diagnostic in result.Diagnostics)
+    Console.Error.WriteLine($"{diagnostic.Code}: {diagnostic.Message}");
+return result.Success ? 0 : 1;
+```
+
+Use `engine.Check(source)` for diagnostics or `engine.Plan(source)` to inspect operations without executing them. To add your own verbs, see the [C# module SDK](docs/SDK.md).
+
+## CLI reference
+
+| Command | Result |
+| --- | --- |
+| `automate format demo/pipeline.auto` | Print canonical source to stdout |
+| `automate explain demo/pipeline.auto` | Show canonical source and its execution plan |
+| `automate verbs` / `automate verb GET` | List verbs or inspect overloads of one verb |
+| `automate modules` / `automate qualifiers` | Explore the vocabulary loaded by the host |
+| `automate language` | Export the language description as JSON |
+
+Run `automate --help` for usage or read the [CLI guide](docs/CLI.md) for inputs, exit codes and diagnostics.
+
 ## Migrating from FluNET.Classic
 
 This is a breaking rename on `main`. The current development package version is `0.2.0-alpha.2`.
+
+<details>
+<summary>Upgrade an existing project or host</summary>
 
 | Previous name | Automate.NET |
 | --- | --- |
@@ -94,6 +189,8 @@ This is a breaking rename on `main`. The current development package version is 
 | `FLU-` diagnostic prefix | `AUTO-` |
 
 Update `entry`, `sources`, script paths, editor settings and CI commands. Rebuild custom modules and regenerate their manifests because default implementation IDs depend on CLR type names. The installer leaves the previous CLI installed.
+
+</details>
 
 ## Develop and extend
 
