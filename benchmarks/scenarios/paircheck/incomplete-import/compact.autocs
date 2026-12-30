@@ -1,0 +1,9 @@
+try
+{
+    parallel (sales, returns) := (File.ReadAllLinesAsync("sales.csv"), File.ReadAllLinesAsync("returns.csv"));
+    Console.WriteLine($"{sales.Length + returns.Length} rows");
+}
+catch (FileNotFoundException error)
+{
+    Console.WriteLine($"Missing {Path.GetFileName(error.FileName)}");
+}

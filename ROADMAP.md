@@ -79,17 +79,31 @@ The first eight fixtures passed on Windows. With `o200k_base`, median savings ov
 
 Include tasks from a single hash to a full manifest. Compare standalone C#, C# with a Git command helper, process bindings, C# with the domain package and the same package in extended C#. Expect a domain snapshot to save source in multi-field reports but cost extra work for a single field. Measure its incremental value separately from syntax. Include the number of process launches when interpreting the result.
 
-- [ ] 16. Design a typed Git operation around the repository report and document failure behavior.
-- [ ] 17. Compare the same domain API in C# and `.autocs` with realistic history, including an independent example.
-- [ ] 18. Check the per-category results, package behavior and compatibility before deciding which changes to retain.
+- [x] 16. Design a typed Git operation around the repository report and document failure behavior.
+- [x] 17. Compare the same domain API in C# and `.autocs` with realistic history, including an independent example.
+- [x] 18. Check the per-category results, package behavior and compatibility before deciding which changes to retain.
+
+The four initial tasks suggested 30.78% median savings from the domain API. After shortening the C# comparison and adding two independent tasks, the six-task median was 6.27% on `o200k_base` and 7.32% on `cl100k_base`. The additional await shorthand saved just 0.15% and 0.24%. The full manifest went from 140 tokens with the command helper to 25 with the snapshot in C# and 28 in extended C#. Reading only the hash cost 14, 20 and 21 respectively. Keep the optional library for multi-field reports.
+
+On Windows, combining two reads and overlapping history queries reduced ordinary snapshots from five Git launches to four. Across 48 paired calls in a warm process, the median fell from 181 to 120 ms on this checkout. With 10 fresh .NET launches per version, the manifest medians were 321 and 245 ms. Host load varied. Ambiguous HEAD references require extra verification and showed no improvement. One Git command remains cheaper for a single field.
 
 ### Cycle 7 — two independent asynchronous results
 
-- [ ] 19. Provide one library call to start two independent operations, wait for both, and return a typed pair. Test synchronous throws, asynchronous failure, cancellation and result order.
-- [ ] 20. Compare a concise pair binding against the identical library method in C#, plus an idiomatic BCL implementation. Include heterogeneous results, a failure case and a rendezvous to check that both operations start.
-- [ ] 21. Check the effect of imports and independently authored tasks before deciding whether the syntax belongs in a project build.
+- [x] 19. Provide one library call to start two independent operations, wait for both, and return a typed pair. Test synchronous throws, asynchronous failure, cancellation and result order.
+- [x] 20. Compare a concise pair binding against the identical library method in C#, plus an idiomatic BCL implementation. Include heterogeneous results, a failure case and a rendezvous to check that both operations start.
+- [x] 21. Check the effect of imports and independently authored tasks before deciding whether the syntax belongs in a project build.
 
 Prediction before measuring: the implicit library reference in a pair binding could make the local-import comparison look artificially good. Calculate a second median with a shared project import for the C# helper. Require 10% against that stronger baseline, with the same success and failure behavior, before considering default syntax.
+
+With six tasks followed by four independent checks, the medians on `o200k_base` were 20.04% and 22.09% with a local import, down to 8.13% and 9.12% with the shared import. The `cl100k_base` cross-check produced 21.16% and 23.92% locally, 8.66% and 10.00% with the shared import. Keep `BothAsync` and leave the syntax opt-in. The main tokenizer missed the threshold in both groups.
+
+### Cycle 8 — pass a variable as one process argument
+
+- [ ] 22. Test one whole `$identifier` argument per string value. Preserve empty strings, whitespace and punctuation. Reject nulls, expressions, concatenation and executable substitution.
+- [ ] 23. Compare six offline Git tasks with BCL argument lists and a short C# `Git(params string[] args)` helper. Count reusable setup separately and keep the original literal cases unchanged.
+- [ ] 24. Repeat with at least four unseen examples and the same compiler, then check diagnostics, cross-platform behavior and the 10% criterion before deciding on support.
+
+The prediction is that avoiding repeated C# string literals helps on commands with many flags. Loops, validation and reporting may erase that gain. Use the complete task as the unit of comparison and retain both cohorts separately. Keep the standalone compiler flag opt-in during measurement.
 
 ## Status legend
 

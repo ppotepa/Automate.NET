@@ -1,0 +1,2 @@
+parallel (version, files) := (File.ReadAllTextAsync("VERSION"), File.ReadAllLinesAsync("manifest.txt"));
+Console.WriteLine($"{version.Trim()} ({files.Length} files)");

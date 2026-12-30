@@ -19,7 +19,7 @@ public static class ProcessBindings
     public static string Translate(string source, IEnumerable<string>? defines = null)
         => Translate(source, defines, experimentalAwait: false);
 
-    public static string Translate(string source, IEnumerable<string>? defines, bool experimentalAwait)
+    public static string Translate(string source, IEnumerable<string>? defines, bool experimentalAwait, bool experimentalPair = false)
     {
         if (!source.Contains(":=", StringComparison.Ordinal))
             return source;
@@ -39,6 +39,15 @@ public static class ProcessBindings
 
             int position = token.Span.End;
             SkipSpace(source, ref position, line.End);
+            if (experimentalPair && token.Text == "parallel" && position < line.End && source[position] == '(')
+            {
+                if (TryPair(source, line, token, position, options) is TextChange pair)
+                {
+                    changes.Add(pair);
+                    consumed = line.End;
+                }
+                continue;
+            }
             if (!source.AsSpan(position, line.End - position).StartsWith(":=", StringComparison.Ordinal))
                 continue;
 
@@ -52,22 +61,57 @@ public static class ProcessBindings
         return changes.Count == 0 ? source : text.WithChanges(changes).ToString();
     }
 
-    private static TextChange ParseAwait(string source, TextLine line, SyntaxToken name, int position, CSharpParseOptions options)
+    private static LocalDeclarationStatementSyntax Initializer(string rhs, TextLine line, int position, CSharpParseOptions options)
     {
         // Parse in initializer context so "flag ? x : y" isn't read as a
         // nullable type declaration. Nested lambdas can contain semicolons.
-        const string prefix = "var result = ";
-        string rhs = source[position..line.End];
-        if (SyntaxFactory.ParseStatement(prefix + rhs, options: options) is not LocalDeclarationStatementSyntax statement ||
+        if (SyntaxFactory.ParseStatement(InitializerPrefix + rhs, options: options) is not LocalDeclarationStatementSyntax statement ||
             statement.ContainsDiagnostics || statement.SemicolonToken.IsMissing || statement.Declaration.Variables.Count != 1)
         {
             throw new BindingSyntaxException(line.LineNumber + 1, position - line.Start + 1,
                 "Expected one awaitable expression followed by ';' on the same line.");
         }
 
-        int end = statement.SemicolonToken.SpanStart - prefix.Length;
+        return statement;
+    }
+
+    private const string InitializerPrefix = "var result = ";
+
+    private static TextChange ParseAwait(string source, TextLine line, SyntaxToken name, int position, CSharpParseOptions options)
+    {
+        string rhs = source[position..line.End];
+        var statement = Initializer(rhs, line, position, options);
+        int end = statement.SemicolonToken.SpanStart - InitializerPrefix.Length;
         return new TextChange(TextSpan.FromBounds(name.SpanStart, position + end),
             $"var {name.Text} = await ({rhs[..end]})");
+    }
+
+    private static TextChange? TryPair(string source, TextLine line, SyntaxToken start, int position, CSharpParseOptions options)
+    {
+        // Never reserve a C# identifier. Only a tuple followed by := selects this experiment.
+        var left = SyntaxFactory.ParseExpression(source[position..line.End], options: options, consumeFullText: false);
+        position += left.Span.End;
+        SkipSpace(source, ref position, line.End);
+        if (!source.AsSpan(position, line.End - position).StartsWith(":=", StringComparison.Ordinal))
+            return null;
+
+        if (left is not TupleExpressionSyntax names || left.ContainsDiagnostics || names.Arguments.Count != 2 ||
+            names.Arguments.Any(a => a.NameColon is not null || a.Expression is not IdentifierNameSyntax))
+            throw new BindingSyntaxException(line.LineNumber + 1, start.SpanStart - line.Start + 1,
+                "Expected parallel (first, second) before ':='.");
+
+        position += 2;
+        SkipSpace(source, ref position, line.End);
+        var statement = Initializer(source[position..line.End], line, position, options);
+        if (statement.Declaration.Variables[0].Initializer?.Value is not TupleExpressionSyntax tasks ||
+            tasks.Arguments.Count != 2 || tasks.Arguments.Any(a => a.NameColon is not null))
+            throw new BindingSyntaxException(line.LineNumber + 1, position - line.Start + 1,
+                "Expected a pair of operations such as (LoadAsync(), CountAsync()).");
+
+        int end = position + statement.SemicolonToken.SpanStart - InitializerPrefix.Length;
+        return new TextChange(TextSpan.FromBounds(start.SpanStart, end),
+            $"var {names} = await global::Automate.NET.Hosting.AutomateTasks.BothAsync(" +
+            $"() => {tasks.Arguments[0].Expression}, () => {tasks.Arguments[1].Expression})");
     }
 
     private static TextChange ParseBinding(string source, TextLine line, SyntaxToken name, int position)

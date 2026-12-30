@@ -1,0 +1,2 @@
+parallel (region, count) := (File.ReadAllTextAsync("region (east, west).txt"), Task.Run(() => Directory.EnumerateFiles("exports", "*.csv").Count()));
+Console.WriteLine($"{region.Trim()}: {count} exports");

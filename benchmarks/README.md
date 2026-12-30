@@ -64,6 +64,15 @@ artifacts directory. Timings include startup of a fresh .NET process.
 Keep the machine quiet for timing comparisons. Small timing differences
 are sensitive to load. Token counts are independent of timings.
 
+## Parallel operations
+
+Run `--group pair --group paircheck` to reproduce the six initial comparisons
+and four independently written checks. The C# helper uses `BothAsync` via
+a static import. The compiler flag `--experimental-pair` supplies the fully
+qualified call. The report also counts the C# body without the per-file
+import and shows the one-time cost of a global import separately. Use the
+body comparison to decide whether the syntax pays off in a larger project.
+
 ## Reading the numbers
 
 - Every original `cases/<name>.cs` is the C# call site. The 21 controls use exactly

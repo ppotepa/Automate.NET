@@ -19,6 +19,8 @@ PROJECT = "Automate.NET.Benchmarks"
 ENCODINGS = ("o200k_base", "cl100k_base")
 VARIANTS = ("standalone", "library", "compact")
 DOMAIN_VARIANTS = ("domain", "extended")
+PAIR_GROUPS = ("pair", "paircheck")
+PAIR_IMPORT = "using static Automate.NET.Hosting.AutomateTasks;"
 
 
 def read(path):
@@ -122,7 +124,10 @@ def prepare(directory, compiler, name, case):
         if variant in ("compact", "extended"):
             source = output.with_suffix(".autocs")
             source.write_text(case.source(variant), encoding="utf-8")
-            flags = ["--experimental-await"] if case.directory or variant == "extended" else []
+            if case.group in PAIR_GROUPS:
+                flags = ["--experimental-pair"]
+            else:
+                flags = ["--experimental-await"] if case.directory or variant == "extended" else []
             run("dotnet", compiler, source, output, *flags)
         else:
             output.write_text(case.source(variant), encoding="utf-8")
@@ -202,6 +207,30 @@ def domain_comparison(rows):
     }
 
 
+def shared_import_comparison(cases, rows, count):
+    results = {}
+    for group in PAIR_GROUPS:
+        counts = []
+        for key, case in cases.items():
+            if case.group != group:
+                continue
+            lines = case.code["library"].splitlines()
+            if lines.count(PAIR_IMPORT) != 1:
+                raise ValueError(f"{key} needs one explicit comparison import")
+            lines.remove(PAIR_IMPORT)
+            body = "\n".join(lines).strip()
+            rows[key]["library_body"] = count(body)
+            counts.append(rows[key])
+        if counts:
+            results[group] = {
+                "n": len(counts),
+                "global_import_tokens": count("global " + PAIR_IMPORT),
+                "median_body_savings_pct": savings(counts, "compact", "library_body"),
+                "body_total": sum(row["library_body"] for row in counts),
+            }
+    return results
+
+
 def report(cases, output):
     results = {}
     lines = ["# Verified token comparisons", "",
@@ -231,6 +260,16 @@ def report(cases, output):
                          f"{median['standalone']:+.2f}% | {median['library']:+.2f}% | "
                          f"{stats['wins']} | {stats['shortest_tokens']} |")
             print(name, group, stats["n"], median)
+        imports = shared_import_comparison(cases, rows, count)
+        if imports:
+            results[name]["shared_imports"] = imports
+            lines.extend(["", "### Pair bindings with a project-wide C# import", "",
+                          "| Group | n | C# body tokens | One global import | .autocs vs C# body |",
+                          "|---|---:|---:|---:|---:|"])
+            for group, values in imports.items():
+                lines.append(f"| {group} | {values['n']} | {values['body_total']} | "
+                             f"{values['global_import_tokens']} | {values['median_body_savings_pct']:+.2f}% |")
+                print(name, group, "shared import", values)
         comparison = domain_comparison(rows)
         if comparison:
             results[name]["domain"] = comparison
@@ -244,7 +283,7 @@ def report(cases, output):
                 if "domain" in row:
                     cells = " | ".join(str(row[k]) for k in (*VARIANTS, *DOMAIN_VARIANTS))
                     lines.append(f"| {key} | {cells} |")
-            lines.extend(["", "### All tasks"])
+        lines.extend(["", "### All tasks"])
         lines.extend(["", "| Task | Standalone | Library | .autocs | .auto | Library setup | Common fixture | vs library |",
                       "|---|---:|---:|---:|---:|---:|---:|---:|"])
         for key, row in rows.items():

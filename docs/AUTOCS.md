@@ -81,6 +81,25 @@ Console.WriteLine($"{repo.Branch ?? "detached"} @ {repo.Head} ({repo.CommitCount
 
 The report pins history reads to one revision and checks that HEAD is consistent when reading the branch. A change during that check raises `InvalidOperationException`. A full snapshot can traverse history twice. For just one field, a dedicated Git command can be cheaper.
 
+### Starting two independent operations
+
+The hosting library accepts two factories returning `Task<T>`. The result types can differ.
+
+```csharp
+using static Automate.NET.Hosting.AutomateTasks;
+
+var (text, lines) = await BothAsync(
+    () => File.ReadAllTextAsync("title.txt"),
+    () => File.ReadAllLinesAsync("items.txt"));
+Console.WriteLine($"{text.Trim()} ({lines.Length})");
+```
+
+The factories run once, left to right. Their asynchronous work can overlap. Synchronous work inside the first factory delays the second. Both operations finish before the caller sees a result, fault or cancellation, even when a factory throws before returning a task. Each operation controls its own cancellation. Pass a shared token to both when needed.
+
+If both fail, the helper propagates the exception from awaiting the non-generic `Task.WhenAll`, even when the result types match. The returned task exposes one exception. Keep references to the original tasks if both errors are needed.
+
+With the standalone compiler's `--experimental-pair` flag the declaration above can be written on one line as `parallel (text, lines) := (File.ReadAllTextAsync("title.txt"), File.ReadAllLinesAsync("items.txt"));`. The compiler supplies the two lambdas. The flag is off by default and the build package does not enable it.
+
 ### Measuring an await shorthand
 
 The comparison suite passes `--experimental-await` to the standalone compiler for new scenarios. With this flag, `state := ReadAsync<Checkpoint>("checkpoint.json");` declares a local equivalent to `var state = await (ReadAsync<Checkpoint>("checkpoint.json"));`. One complete, awaitable C# expression must fit on the line. An initial `$` still selects the process syntax. Roslyn checks the actual types. The feature stays outside the default grammar because savings in the first experiment fell below the [roadmap threshold](../ROADMAP.md).

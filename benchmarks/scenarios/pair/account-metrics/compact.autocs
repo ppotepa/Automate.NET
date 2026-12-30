@@ -1,0 +1,3 @@
+var rows = await File.ReadAllLinesAsync("accounts.csv");
+parallel (active, teams) := (Task.Run(() => rows.Count(row => row.EndsWith(",active", StringComparison.Ordinal))), Task.Run(() => rows.Select(row => row.Split(',')[1]).Distinct().Count()));
+Console.WriteLine($"Active: {active}, teams: {teams}");
