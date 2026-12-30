@@ -13,7 +13,39 @@ This roadmap defines the active development direction for Automate.NET. It is in
 
 `0.2.0-alpha.1` is the first explicitly documented project baseline. It describes the package state from which the versioned roadmap started; it is not an attempt to reconstruct historical releases that were never published as GitHub Releases.
 
-Automate.NET currently has one language contract and one compiler/runtime path. Package versions follow semantic-versioning conventions, but while the project remains pre-1.0, language and SDK improvements may be breaking when that produces a cleaner long-term contract.
+The `.auto` contract stays supported. The next experiment is a C# superset for trusted .NET projects. A developer should be able to keep ordinary C# verbatim and use a shorter spelling where it saves tokens. The milestones below are targets, independent of the package version and publication status.
+
+## Current work
+
+Each cycle has three independently verifiable changes. Start with one use case and its expected result. Implement the smallest complete change, test it, compare it with its baseline, review the diff, update the relevant docs and integrate on `main`. At the end of each cycle run the full suite and review the measurements, architecture and next three priorities. Report unverified platforms explicitly.
+
+### Cycle 1 — establish the baseline
+
+- [ ] 01. Record the direction, cadence and acceptance criteria here.
+- [ ] 02. Reproduce the original twelve C# and Automate.NET comparisons with the current language.
+- [ ] 03. Automate correctness checks and token reporting for both tokenizers.
+
+### Cycle 2 — expose operations to C#
+
+- [ ] 04. Share process execution between the interpreter and compiled programs.
+- [ ] 05. Expose a C# API for capturing trimmed process output and reporting failures.
+- [ ] 06. Verify argument boundaries, cancellation, policy and compatibility with existing scripts.
+
+### Cycle 3 — run the first extended C# program
+
+- [ ] 07. Preserve ordinary C# through the compiler, including comments, strings and inactive code.
+- [ ] 08. Translate the experimental process binding to an awaited call with distinct arguments.
+- [ ] 09. Build and run a .NET project containing `.autocs` files and map diagnostics to source.
+
+### Cycle 4 — decide what earns a place in the language
+
+- [ ] 10. Run a port of the repository report alongside its C# equivalent.
+- [ ] 11. Expand the corpus to at least 30 runnable tasks.
+- [ ] 12. Report the measured gain and decide which syntax to retain, revise or retire.
+
+Measure authored source with `o200k_base` and cross-check with `cl100k_base`. Compare standalone idiomatic C#, C# with reusable helpers and extended C# on the same inputs, outputs and failure semantics. Report shared setup separately. Count unchanged tasks in the overall result. For a syntax decision use the median per-task percentage saved against the library variant on at least three representative tasks in its category. A median below 10%, any correctness regression, or misleading diagnostics keeps a shortcut experimental. The portfolio goals of 40–60% against standalone C# and 20–30% against helpers are hypotheses.
+
+Before a release, verify the full build, tests, examples and packages on both Windows and Linux. A locally passing run only confirms its own environment.
 
 ## Status legend
 
@@ -125,9 +157,20 @@ The 0.2 release is ready when all of the following are true:
 - [x] CLI, SDK, tooling, language server, installers, demo, and documentation describe the same product state.
 - [x] The changelog contains the complete user-visible delta from the `0.2.0-alpha.1` baseline.
 
-## 0.3 — after 0.2
+## Planned milestones
 
-0.3 is deliberately not specified feature-by-feature yet. Candidate directions include broader ecosystem modules, richer project/package composition, deeper editor workflows, and additional typed language abstractions. Work should move into this section only after the 0.2 contract is sufficiently stable that it will not distract from closing the current milestone.
+| Target | Exit criterion |
+| --- | --- |
+| 0.3 | A trusted project mixes ordinary C# and process bindings, runs via `dotnet run` and has a reproducible measurement. |
+| 0.4 | Evaluate typed file, HTTP and JSON operations against concise C# helpers. Keep only the extensions that pass the acceptance criteria. |
+| 0.5 | Evaluate bounded parallelism, timeouts, retries and validation, including failure and cancellation behavior. |
+| 0.6 | Complete project integration, editor support, diagnostics, formatting and debugging. |
+| 0.7 | Compare whole agent tasks including instructions, repairs, tests, time and successful completions. |
+| 0.8 | Expose existing modules to compiled programs through a documented extension mechanism. |
+| 0.9 | Freeze the public grammar and APIs, document migration and exercise at least 100 tasks. |
+| 1.0 | Ship reproducible packages, tooling and a compatibility policy after cross-platform verification. |
+
+Interactive shells, history, native redirection and prompt workflows remain in the backlog. Unrestricted C# is trusted code. Planning and capability enforcement for `.auto` remain separate from any partial analysis of compiled programs.
 
 ## Tracking rules
 
