@@ -8,6 +8,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- A fixed 100-task benchmark selection and a comparison tool that separates changed code and inputs from changes in the set of tasks.
 - Separate reports for default and opt-in syntax, shared helper costs and nine real process tasks bundled into one project per implementation.
 - Ten examples of running multiple Git commands with a concurrency limit and ordered results. The C# and extended variants share the same process helper.
 - Workflow benchmarks now check file contents and repeat programs on multiple input sets, including invalid data and offline HTTP failures.

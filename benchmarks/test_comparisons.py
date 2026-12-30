@@ -11,6 +11,41 @@ import run
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_reference_is_fixed_and_rejects_missing_or_duplicate_ids(self):
+        cases = run.load_cases([])
+        cases["unrelated"] = run.Case("extra", {})
+        selected = run.reference_cases(cases)
+        self.assertEqual(len(selected), 100)
+        self.assertEqual(sum(len(case.fixtures()) for case in selected.values()), 114)
+        self.assertNotIn("unrelated", selected)
+        del cases[next(iter(selected))]
+        with self.assertRaisesRegex(ValueError, "Missing reference tasks"):
+            run.reference_cases(cases)
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = Path(temp) / "ids"
+            manifest.write_text("unrelated\n" * 100)
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                run.reference_cases(cases, manifest)
+
+    def test_hashes_include_all_inputs_expected_bytes_and_shared_code(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case = run.Case("files", dict.fromkeys(run.VARIANTS, "test"), directory=root)
+            (root / "expected.txt").write_bytes(b"ok")
+            extra = root / "more" / "extra"
+            (extra / "input").mkdir(parents=True)
+            (extra / "expected-files").mkdir()
+            (extra / "expected.txt").write_bytes(b"ok")
+            for path in (extra / "input" / "data", extra / "expected-files" / "out", extra / "expected.txt"):
+                path.write_bytes(b"ab")
+                initial = run.fingerprints(case)
+                path.write_bytes(b"ba")
+                self.assertNotEqual(run.fingerprints(case)["fixture_hash"], initial["fixture_hash"])
+            case.helpers = ("another helper",)
+            changed = run.fingerprints(case)["source_hashes"]
+            self.assertNotEqual(changed["library"], initial["source_hashes"]["library"])
+            self.assertEqual(changed["compact"], initial["source_hashes"]["compact"])
+
     def test_default_translation_must_match_the_compiled_source_or_report_unsupported_syntax(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -1,6 +1,7 @@
 """Verify behavior before measuring any source. See README.md for the comparison protocol."""
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -147,6 +148,32 @@ def load_cases(groups):
     if unknown:
         raise ValueError(f"Unknown groups: {sorted(unknown)}")
     return {k: v for k, v in cases.items() if not groups or v.group in groups}
+
+
+def reference_cases(cases, manifest=HERE / "reference.txt"):
+    ids = read(manifest).splitlines()
+    if len(ids) != 100 or len(set(ids)) != 100:
+        raise ValueError(f"{manifest} must name exactly 100 distinct tasks")
+    missing = set(ids) - cases.keys()
+    if missing:
+        raise ValueError(f"Missing reference tasks: {sorted(missing)}")
+    return {key: case for key, case in cases.items() if key in ids}
+
+
+def fingerprints(case):
+    sources = {variant: hashlib.sha256(case.source(variant).encode("utf-8")).hexdigest()
+               for variant in case.code}
+    result = {"source_hashes": sources}
+    if case.directory is not None:
+        files = {}
+        for fixture in case.fixtures():
+            for name in ("input", "expected-files"):
+                for path, data in files_under(fixture / name).items():
+                    files[(fixture / name / path).relative_to(case.directory).as_posix()] = hashlib.sha256(data).hexdigest()
+            expected = fixture / "expected.txt"
+            files[expected.relative_to(case.directory).as_posix()] = hashlib.sha256(expected.read_bytes()).hexdigest()
+        result["fixture_hash"] = hashlib.sha256(json.dumps(files, sort_keys=True).encode("utf-8")).hexdigest()
+    return result
 
 
 def matches_default(compiler, source, output):
@@ -331,6 +358,7 @@ def authoring_comparison(rows, count):
 
 def report(cases, output):
     results = {}
+    hashes = {key: fingerprints(case) for key, case in cases.items()}
     fixtures = sum(len(case.fixtures()) for case in cases.values())
     lines = ["# Verified token comparisons", "",
              f"Verified {len(cases)} tasks on {fixtures} input sets. Each task counts once.", "",
@@ -349,6 +377,7 @@ def report(cases, output):
             rows[key]["common"] = count(case.setup) + count(case.support)
             rows[key]["input_sets"] = len(case.fixtures())
             rows[key]["default_variants"] = sorted(case.default_variants)
+            rows[key].update(hashes[key])
         groups = {"All": summarize(list(rows.values()))}
         for group in sorted({case.group for case in cases.values()}):
             groups[group] = summarize([rows[k] for k, v in cases.items() if v.group == group])
@@ -414,7 +443,9 @@ def main():
     parser.add_argument("--compiler", type=Path)
     parser.add_argument("--cli", type=Path)
     parser.add_argument("--git-library", type=Path)
-    parser.add_argument("--group", action="append", default=[], help="Select a category. Repeat for multiple categories.")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--group", action="append", default=[], help="Select a category. Repeat for multiple categories.")
+    selection.add_argument("--reference", action="store_true", help="Run the original 100 tasks listed in reference.txt.")
     args = parser.parse_args()
     root = args.artifacts_path.resolve()
     if root.is_relative_to(REPO):
@@ -422,7 +453,7 @@ def main():
     bins = root / "bin"
     compiler = (args.compiler or bins / "Automate.NET.Compiler/release/Automate.NET.Compiler.dll").resolve()
     cli = (args.cli or bins / "Automate.NET.Cli/release/automate.dll").resolve()
-    output = root / "benchmarks" / ("filtered" if args.group else "")
+    output = root / "benchmarks" / ("reference" if args.reference else "filtered" if args.group else "")
     output.mkdir(parents=True, exist_ok=True)
     for artifact in ("report.md", "report.json"):
         (output / artifact).unlink(missing_ok=True)
@@ -433,6 +464,8 @@ def main():
     os.environ["DOTNET_NOLOGO"] = "1"
     os.environ["GIT_OPTIONAL_LOCKS"] = "0"
     cases = load_cases(args.group)
+    if args.reference:
+        cases = reference_cases(cases)
     references = []
     if any("domain" in case.code for case in cases.values()):
         git = (args.git_library or bins / "Automate.NET.Git/release/Automate.NET.Git.dll").resolve()

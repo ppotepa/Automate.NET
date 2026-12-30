@@ -27,6 +27,32 @@ the artifacts directory after every successful run. Read results from the
 current successful run only. Add `--group json --group http` to run a
 subset and write to `benchmarks/filtered/` without replacing the full report.
 
+## Comparing revisions
+
+Use the same build configuration and a clean checkout at each revision.
+Keep the earlier report in a separate artifacts directory.
+
+```sh
+python -B benchmarks/run.py --artifacts-path "$ARTIFACTS" --reference
+python -B benchmarks/compare.py "$BEFORE/benchmarks/reference/report.json" "$ARTIFACTS/benchmarks/reference/report.json"
+```
+
+`--reference` selects the first 100 task IDs in `reference.txt`. It cannot
+be combined with `--group`. The selection pins IDs, not implementations.
+The comparator accepts full and filtered reports too. It recomputes totals
+and medians for shared IDs, lists additions and removals separately and flags
+changes in the C# baselines or support for the default grammar.
+The compact column includes CLI experiments. See the profile tables in
+each report for results with the default build package.
+
+New reports record SHA-256 hashes of the assembled sources after the same
+normalization as the runner. Isolated scenarios also record a hash of
+relative paths and exact bytes under `input/`, `expected-files/` and
+`expected.txt` across all input sets. Check line endings when comparing
+different checkouts. Live Git and SDK inputs, package versions and the
+toolchain are outside these hashes. Older reports allow count comparisons
+only where these fields are missing.
+
 ## Contributing an isolated scenario
 
 Put each case in `scenarios/<group>/<name>/`. Use a self-contained top-level

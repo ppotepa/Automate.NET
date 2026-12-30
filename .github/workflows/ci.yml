@@ -44,3 +44,4 @@ jobs:
             --git-library src/Hosts/Automate.NET.Git/bin/Release/net8.0/Automate.NET.Git.dll \
             --cli src/Hosts/Automate.NET.Cli/bin/Release/net8.0/automate.dll
           cat "$RUNNER_TEMP/comparisons/benchmarks/report.md" >> "$GITHUB_STEP_SUMMARY"
+          python -B benchmarks/project_compare.py --feed artifacts/packages --artifacts-path "$RUNNER_TEMP/comparisons"

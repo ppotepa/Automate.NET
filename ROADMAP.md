@@ -175,9 +175,11 @@ The compiler review reproduced a literal `#42` changing the interpretation of a 
 
 ### Cycle 15 — keep comparisons reproducible
 
-- [ ] 43. Keep the IDs of the first 100 tasks available as a fixed selection as the suite grows.
-- [ ] 44. Compare two reports on their common tasks and call out additions, removals and changed reference programs or fixtures.
-- [ ] 45. Compare earlier reports and test that adding easier tasks does not count as an improvement to existing code.
+- [x] 43. Keep the IDs of the first 100 tasks available as a fixed selection as the suite grows.
+- [x] 44. Compare two reports on their common tasks and call out additions, removals and changed reference programs or fixtures.
+- [x] 45. Compare earlier reports and test that adding easier tasks does not count as an improvement to existing code.
+
+The original 30 tasks retained exactly the same counts on both tokenizers. On `o200k_base`, both the first and the 100-task report give 3,130 standalone tokens, 1,839 with helpers and 1,811 in extended C# for the intersection. Its median stayed at zero. Adding 70 tasks changed the mix. Repeating the 100-task selection reproduced every count across 114 input sets. Future comparisons can also identify same-length source and isolated fixture changes.
 
 ### Cycle 16 — commands with meaningful nonzero exit codes
 
