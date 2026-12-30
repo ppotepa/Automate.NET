@@ -1,0 +1,3 @@
+Order placed
+Payment recorded
+Order shipped

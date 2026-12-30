@@ -99,11 +99,29 @@ With six tasks followed by four independent checks, the medians on `o200k_base` 
 
 ### Cycle 8 — pass a variable as one process argument
 
-- [ ] 22. Test one whole `$identifier` argument per string value. Preserve empty strings, whitespace and punctuation. Reject nulls, expressions, concatenation and executable substitution.
-- [ ] 23. Compare six offline Git tasks with BCL argument lists and a short C# `Git(params string[] args)` helper. Count reusable setup separately and keep the original literal cases unchanged.
-- [ ] 24. Repeat with at least four unseen examples and the same compiler, then check diagnostics, cross-platform behavior and the 10% criterion before deciding on support.
+- [x] 22. Test one whole `$identifier` argument per string value. Preserve empty strings, whitespace and punctuation. Reject nulls, expressions, concatenation and executable substitution.
+- [x] 23. Compare six offline Git tasks with BCL argument lists and a short C# `Git(params string[] args)` helper. Count reusable setup separately and keep the original literal cases unchanged.
+- [x] 24. Repeat with at least four unseen examples and the same compiler, then check diagnostics, cross-platform behavior and the 10% criterion before deciding on support.
 
 The prediction is that avoiding repeated C# string literals helps on commands with many flags. Loops, validation and reporting may erase that gain. Use the complete task as the unit of comparison and retain both cohorts separately. Keep the standalone compiler flag opt-in during measurement.
+
+With `o200k_base` the first six tasks saved 64.47% over standalone C# and 7.27% over the helper. The independent four saved 78.82% and 2.27%. The latter comparison included two wins, a tie and a loss. The two helper medians on `cl100k_base` were 7.52% and 2.38%. Keep the option experimental. For example, chaining four calls saved 23.48% over the C# helper, while printing a single normalized reference cost 6.45% more.
+
+### Cycle 9 — reduce project build overhead
+
+- [ ] 25. Measure clean, unchanged and single-edit builds for projects with 1, 10 and 30 sources and check their actual output.
+- [ ] 26. Reduce compiler launches to at most one per project build. Retain source locations, symbols, nullable settings and subdirectory names.
+- [ ] 27. Recheck timing and correctness with the packaged compiler, including missing outputs, deletions and edits with unchanged timestamps.
+
+The Windows baseline took medians of 5.04 s, 4.68 s and 4.64 s for 30 files over three trials per condition without restore. Every build invoked 30 compilers, even when none of the generated files changed. Expect one invocation to reduce this cost substantially. Preserve content-based correctness ahead of any additional caching.
+
+### Cycle 10 — bounded concurrent operations
+
+- [ ] 28. Provide a library method for mapping an enumerable to results in input order with a caller-specified concurrency limit. Test cancellation, faults and bounded consumption.
+- [ ] 29. Compare against idiomatic .NET 8 loops and the existing opt-in await shorthand. Include unordered reductions and a naturally bounded input where `Task.WhenAll` suffices.
+- [ ] 30. Check the same library on independent tasks and review resource costs before expanding its use.
+
+Expect a library advantage for ordered results, a smaller one for aggregation and less than 10% incremental savings from the await syntax. Evaluate complete tasks and keep the existing syntax threshold.
 
 ## Status legend
 

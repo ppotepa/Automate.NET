@@ -1,0 +1,7 @@
+var branches = new SortedSet<string>(StringComparer.Ordinal);
+foreach (var reference in File.ReadLines("refs.txt"))
+{
+    canonical := $git check-ref-format --normalize $reference;
+    branches.Add(canonical);
+}
+Console.WriteLine(string.Join(", ", branches));

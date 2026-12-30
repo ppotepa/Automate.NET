@@ -39,7 +39,7 @@ It prepends optional `setup.cs` and appends optional `support.cs` verbatim
 to every variant. Reserve those for common fixtures such as DTOs or offline
 HTTP handlers. Their token cost appears in the report.
 
-The original 30 cases run in the repository. New isolated cases test
+The original 30 cases run in the repository. The JSON, HTTP and holdout cases test
 `--experimental-await` in the compiler. This opt-in shorthand allows a
 single-line binding to a .NET awaitable without adding knowledge of the API
 to the parser. The five `holdout` cases were designed separately before the
@@ -63,6 +63,16 @@ writes raw samples and medians to `benchmarks/git-profile.json` under the
 artifacts directory. Timings include startup of a fresh .NET process.
 Keep the machine quiet for timing comparisons. Small timing differences
 are sensitive to load. Token counts are independent of timings.
+
+## Variable arguments
+
+The six `argv` and four `argvcheck` tasks run in separate directories outside
+the repository. The runner ignores global and system Git configuration and
+limits repository discovery. These cases use the standalone compiler's
+`--experimental-arguments` option. Both C# baselines accept a separate
+string for each argument. The runner appends `git-arguments.cs` to the C#
+call site for a standalone BCL program. The library comparison uses
+`Git(params string[] args)` and counts the shared helper separately.
 
 ## Parallel operations
 

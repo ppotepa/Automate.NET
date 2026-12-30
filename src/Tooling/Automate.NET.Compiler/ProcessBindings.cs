@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -19,7 +18,8 @@ public static class ProcessBindings
     public static string Translate(string source, IEnumerable<string>? defines = null)
         => Translate(source, defines, experimentalAwait: false);
 
-    public static string Translate(string source, IEnumerable<string>? defines, bool experimentalAwait, bool experimentalPair = false)
+    public static string Translate(string source, IEnumerable<string>? defines, bool experimentalAwait,
+        bool experimentalPair = false, bool experimentalArguments = false)
     {
         if (!source.Contains(":=", StringComparison.Ordinal))
             return source;
@@ -55,7 +55,7 @@ public static class ProcessBindings
             SkipSpace(source, ref position, line.End);
             changes.Add(experimentalAwait && position < line.End && source[position] != '$'
                 ? ParseAwait(source, line, token, position, options)
-                : ParseBinding(source, line, token, position));
+                : ParseBinding(source, line, token, position, experimentalArguments));
             consumed = line.End;
         }
         return changes.Count == 0 ? source : text.WithChanges(changes).ToString();
@@ -114,7 +114,7 @@ public static class ProcessBindings
             $"() => {tasks.Arguments[0].Expression}, () => {tasks.Arguments[1].Expression})");
     }
 
-    private static TextChange ParseBinding(string source, TextLine line, SyntaxToken name, int position)
+    private static TextChange ParseBinding(string source, TextLine line, SyntaxToken name, int position, bool experimentalArguments)
     {
         BindingSyntaxException Error(string message) => new(line.LineNumber + 1, position - line.Start + 1, message);
 
@@ -124,11 +124,26 @@ public static class ProcessBindings
         if (position == line.End || char.IsWhiteSpace(source[position]) || source[position] == ';')
             throw Error("Expected a program name immediately after '$'.");
 
-        var result = new StringBuilder("var ").Append(name.Text)
-            .Append(" = await global::Automate.NET.Hosting.AutomateProcess.CaptureAsync(");
-        int count = 0;
+        var parts = new List<string>();
+        bool hasVariable = false;
         while (position < line.End && source[position] != ';')
         {
+            if (experimentalArguments && source[position] == '$')
+            {
+                if (parts.Count == 0)
+                    throw Error("The program name must be a literal.");
+                var identifier = SyntaxFactory.ParseToken(source[(position + 1)..line.End]);
+                if (!identifier.IsKind(SyntaxKind.IdentifierToken) || identifier.ContainsDiagnostics || identifier.Span.Start != 0)
+                    throw Error("Expected a string variable immediately after '$'.");
+                position += 1 + identifier.Span.Length;
+                if (position < line.End && !char.IsWhiteSpace(source[position]) && source[position] != ';')
+                    throw Error("A variable must occupy a whole argument.");
+                hasVariable = true;
+                parts.Add(identifier.Text);
+                SkipSpace(source, ref position, line.End);
+                continue;
+            }
+
             string value;
             if (source[position] == '"')
             {
@@ -154,11 +169,11 @@ public static class ProcessBindings
                 value = source[start..position];
             }
 
-            if (count == 0 && string.IsNullOrWhiteSpace(value))
+            if (parts.Count == 0 && string.IsNullOrWhiteSpace(value))
                 throw Error("The program name cannot be empty.");
-            if (count++ != 0)
-                result.Append(", ");
-            result.Append(SymbolDisplay.FormatLiteral(value, quote: true));
+            if (value.Contains('\0'))
+                throw Error("Process arguments cannot contain NUL.");
+            parts.Add(SymbolDisplay.FormatLiteral(value, quote: true));
             SkipSpace(source, ref position, line.End);
         }
         if (position == line.End)
@@ -168,7 +183,12 @@ public static class ProcessBindings
         SkipSpace(source, ref position, line.End);
         if (position < line.End && !source.AsSpan(position).StartsWith("//", StringComparison.Ordinal))
             throw Error("Put the following statement on a new line.");
-        return new TextChange(TextSpan.FromBounds(name.SpanStart, end), result.Append(");").ToString());
+        // A sole variable must not select the CancellationToken overload or expand a string[].
+        string arguments = hasVariable
+            ? $"{parts[0]}, new string[] {{ {string.Join(", ", parts.Skip(1))} }}"
+            : string.Join(", ", parts);
+        return new TextChange(TextSpan.FromBounds(name.SpanStart, end),
+            $"var {name.Text} = await global::Automate.NET.Hosting.AutomateProcess.CaptureAsync({arguments});");
     }
 
     private static void SkipSpace(string source, ref int position, int end)

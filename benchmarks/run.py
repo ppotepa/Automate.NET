@@ -20,6 +20,7 @@ ENCODINGS = ("o200k_base", "cl100k_base")
 VARIANTS = ("standalone", "library", "compact")
 DOMAIN_VARIANTS = ("domain", "extended")
 PAIR_GROUPS = ("pair", "paircheck")
+ARGUMENT_GROUPS = ("argv", "argvcheck")
 PAIR_IMPORT = "using static Automate.NET.Hosting.AutomateTasks;"
 
 
@@ -94,12 +95,18 @@ def scenario(folder):
         case.code["domain"] = read(folder / "domain.cs")
         case.code["extended"] = read(folder / "domain.autocs")
         return case
-    code = {key: read(folder / f"{key}.cs") for key in ("standalone", "library")}
-    code["compact"] = read(folder / "compact.autocs")
     if not (folder / "expected.txt").is_file():
         raise ValueError(f"{folder} has no independent expected.txt")
     common = {f.stem: read(f) for f in (folder / "setup.cs", folder / "support.cs") if f.exists()}
-    return Case(folder.parent.name, code, directory=folder, **common)
+    library = read(folder / "library.cs")
+    setup = ""
+    if folder.parent.name in ARGUMENT_GROUPS:
+        standalone = library + "\n\n" + read(HERE / "git-arguments.cs")
+        setup = 'static Task<string> Git(params string[] args) => Automate.NET.Hosting.AutomateProcess.CaptureAsync("git", args);'
+    else:
+        standalone = read(folder / "standalone.cs")
+    code = dict(standalone=standalone, library=library, compact=read(folder / "compact.autocs"))
+    return Case(folder.parent.name, code, library_setup=setup, directory=folder, **common)
 
 
 def load_cases(groups):
@@ -126,6 +133,8 @@ def prepare(directory, compiler, name, case):
             source.write_text(case.source(variant), encoding="utf-8")
             if case.group in PAIR_GROUPS:
                 flags = ["--experimental-pair"]
+            elif case.group in ARGUMENT_GROUPS:
+                flags = ["--experimental-arguments"]
             else:
                 flags = ["--experimental-await"] if case.directory or variant == "extended" else []
             run("dotnet", compiler, source, output, *flags)
@@ -168,6 +177,11 @@ def verify(binary, cli, name, case, temp):
                 shutil.copytree(inputs, cwd, dirs_exist_ok=True)
         if variant == "auto":
             result = run("dotnet", cli, "run", case.script)
+        elif case.group in ARGUMENT_GROUPS:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                       GIT_CEILING_DIRECTORIES=str(cwd.parent))
+            result = execute(binary, name, variant, cwd, env)
         else:
             result = execute(binary, name, variant, cwd)
         actual = normalize(name, result)

@@ -1,0 +1,2 @@
+edit guide.patch
+append notes.patch

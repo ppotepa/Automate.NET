@@ -44,10 +44,23 @@ var summary = await global::Automate.NET.Hosting.AutomateProcess.CaptureAsync("g
 ```
 
 - Arguments go directly to the process argument list. A quoted argument uses standard C# double-quoted string escapes. Use `""` for an empty argument and quote paths containing spaces.
-- Bare arguments are literal text. Shell expansion, pipelines, redirection, interpolation, inline expressions, multiline commands and implicit parallelism are unavailable. Use the C# API for dynamic values.
+- Bare arguments are literal text. Shell expansion, pipelines, redirection, interpolation, inline expressions, multiline commands and implicit parallelism are unavailable. In a project build, use the C# API for dynamic values.
 - The result is a string with leading and trailing whitespace removed. A missing executable raises `AUTO-PROC-002`. A nonzero exit raises `AUTO-PROC-004` without copying stderr into the diagnostic. Scripts retain their existing `ProcessResult`.
 - For cancellation, call `AutomateProcess.CaptureAsync(fileName, cancellationToken, arguments)`. For host policies, call `AutomateProcess.CaptureAsync(services, spec, cancellationToken)` with a configured host and a `ProcessSpec`. Use the `Automate.NET.Hosting` namespace.
 - The short form uses trusted defaults. Any compiled program can call the BCL directly. The `.auto` planner and capability flags cannot restrict arbitrary C#.
+
+### Testing variable arguments
+
+The standalone compiler accepts `--experimental-arguments` for one string variable per argument.
+
+```autocs
+var term = "build complete";
+var file = "worker 1.events";
+hit := $git grep --no-index -h -F -e $term -- $file;
+Console.WriteLine(hit);
+```
+
+Each variable becomes one element of a C# string array, including empty strings. A quoted `"$term"` remains literal. Null values and embedded NUL characters are rejected before launch. The executable must be literal and a variable must fill the entire argument. Write expressions in C# before the binding. Use the target tool's own option handling, such as Git's `-e` and `--` above, when values may begin with a dash.
 
 ## Typed libraries
 
@@ -98,7 +111,7 @@ The factories run once, left to right. Their asynchronous work can overlap. Sync
 
 If both fail, the helper propagates the exception from awaiting the non-generic `Task.WhenAll`, even when the result types match. The returned task exposes one exception. Keep references to the original tasks if both errors are needed.
 
-With the standalone compiler's `--experimental-pair` flag the declaration above can be written on one line as `parallel (text, lines) := (File.ReadAllTextAsync("title.txt"), File.ReadAllLinesAsync("items.txt"));`. The compiler supplies the two lambdas. The flag is off by default and the build package does not enable it.
+With the standalone compiler's `--experimental-pair` flag the declaration above can be written on one line as `parallel (text, lines) := (File.ReadAllTextAsync("title.txt"), File.ReadAllLinesAsync("items.txt"));`. Each operation must return a `Task<T>` from a synchronous parameterless lambda. The compiler supplies the two lambdas. The flag is off by default and the build package does not enable it.
 
 ### Measuring an await shorthand
 

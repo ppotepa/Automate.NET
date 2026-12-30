@@ -1,0 +1,3 @@
+var candidate = (await File.ReadAllTextAsync("candidate.txt")).Trim();
+reference := $git check-ref-format --normalize $candidate;
+Console.WriteLine(reference);

@@ -1,0 +1,3 @@
+refs/heads/release//stable
+refs/heads//release/candidate
+refs/heads/release/stable

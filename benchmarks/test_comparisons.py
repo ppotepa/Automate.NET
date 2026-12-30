@@ -61,6 +61,27 @@ class ComparisonTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "case/standalone"):
                         run.verify(None, None, "case", case, path)
 
+    def test_dynamic_arguments_never_reuse_the_space_splitting_helper(self):
+        argv = run.load_cases(["argv", "argvcheck"])
+        self.assertTrue(argv)
+        for case in argv.values():
+            with self.subTest(path=case.directory):
+                self.assertIn("ArgumentList.Add", case.source("standalone"))
+                self.assertIn('CaptureAsync("git", args)', case.library_setup)
+                self.assertNotIn(".Split(", case.library_setup)
+                self.assertNotIn(case.library_setup, case.source("compact"))
+
+    def test_shared_import_is_removed_once_from_the_comparison(self):
+        source = run.PAIR_IMPORT + "\n\nvar pair = await BothAsync(A, B);"
+        case = run.Case("pair", {"library": source})
+        rows = {"one": {"compact": 16}}
+        stats = run.shared_import_comparison({"one": case}, rows, len)["pair"]
+        self.assertEqual(stats["body_total"], len("var pair = await BothAsync(A, B);"))
+        self.assertEqual(stats["global_import_tokens"], len("global " + run.PAIR_IMPORT))
+        case.code["library"] = source + "\n" + run.PAIR_IMPORT
+        with self.assertRaises(ValueError):
+            run.shared_import_comparison({"one": case}, rows, len)
+
 
 if __name__ == "__main__":
     unittest.main()

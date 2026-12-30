@@ -1,0 +1,6 @@
+var config = File.ReadAllText("job.txt").Trim();
+path := $git config --file $config --get search.file;
+term := $git config --file $config --get search.text;
+label := $git config --file $config --default "" --get search.label;
+match := $git grep --no-index --no-color -h -F -e $term -- $path;
+Console.WriteLine(label + match);

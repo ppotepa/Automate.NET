@@ -1,15 +1,16 @@
 using Automate.NET.Compiler;
 
-bool experimentalAwait = false, experimentalPair = false;
-while (args.Length >= 3 && args[^1] is "--experimental-await" or "--experimental-pair")
+bool experimentalAwait = false, experimentalPair = false, experimentalArguments = false;
+while (args.Length >= 3 && args[^1] is "--experimental-await" or "--experimental-pair" or "--experimental-arguments")
 {
     experimentalAwait |= args[^1] == "--experimental-await";
     experimentalPair |= args[^1] == "--experimental-pair";
+    experimentalArguments |= args[^1] == "--experimental-arguments";
     args = args[..^1];
 }
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Usage: Automate.NET.Compiler <input.autocs> <output.g.cs> [defines] [nullable] [--experimental-await] [--experimental-pair]");
+    Console.Error.WriteLine("Usage: Automate.NET.Compiler <input.autocs> <output.g.cs> [defines] [nullable] [--experimental-await] [--experimental-pair] [--experimental-arguments]");
     return 2;
 }
 
@@ -35,7 +36,7 @@ try
         "warnings" => "#nullable enable warnings\n",
         _ => ""
     };
-    string translated = ProcessBindings.Translate(File.ReadAllText(input), defines, experimentalAwait, experimentalPair);
+    string translated = ProcessBindings.Translate(File.ReadAllText(input), defines, experimentalAwait, experimentalPair, experimentalArguments);
     string generated = $"{nullable}#line 1 \"{input}\"\n{translated}";
     if (!File.Exists(output) || File.ReadAllText(output) != generated)
     {

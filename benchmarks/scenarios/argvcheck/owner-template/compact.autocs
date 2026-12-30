@@ -1,0 +1,3 @@
+var profile = new DirectoryInfo(".").GetFiles("*.ini").Single().Name;
+owner := $git config --file $profile --default "$USER" --get owner.display;
+Console.WriteLine(owner);

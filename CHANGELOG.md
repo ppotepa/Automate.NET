@@ -8,6 +8,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- An opt-in `--experimental-arguments` flag for the standalone compiler and ten offline scenarios comparing individual string arguments. The process capture helper rejects null or NUL-containing argument values before launch.
 - `AutomateTasks.BothAsync` starts two asynchronous operations and waits for both even if a factory throws. Ten runnable comparisons exercise the standalone compiler's opt-in `--experimental-pair` shorthand.
 - An optional `Automate.NET.Git` package for typed repository snapshots. Six executable reports compare process calls and the shared domain library in C# and extended C#.
 - Typed JSON file reads, staged writes and HTTP GET via `AutomateJson` in the hosting library. C# and compiled `.autocs` can use the same methods.

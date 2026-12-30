@@ -1,0 +1,2 @@
+13:01 --topic urgent | A&B; $status
+13:04 --topic "urgent" | A&B; $status

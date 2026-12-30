@@ -19,6 +19,11 @@ public static class AutomateProcess
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(arguments);
+        foreach (string argument in arguments)
+        {
+            if (argument is null || argument.Contains('\0'))
+                throw new ArgumentException("Process arguments cannot be null or contain NUL.", nameof(arguments));
+        }
         var spec = new ProcessSpec(fileName, ArgumentList: arguments);
         using var executor = new OperationExecutor(new AllowAllCapabilityPolicy(), new ExecutionPolicy());
         return await CaptureAsync(executor, DefaultOperation.Value, spec, cancellationToken).ConfigureAwait(false);

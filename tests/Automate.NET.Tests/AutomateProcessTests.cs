@@ -23,6 +23,18 @@ public sealed class AutomateProcessTests
     }
 
     [Test]
+    public void Invalid_arguments_are_rejected_before_launch_without_exposing_values()
+    {
+        foreach (string value in new[] { null!, "private\0suffix" })
+        {
+            var error = Assert.ThrowsAsync<ArgumentException>(() =>
+                AutomateProcess.CaptureAsync("automate-test-executable-that-does-not-exist", value));
+            Assert.That(error!.ParamName, Is.EqualTo("arguments"));
+            Assert.That(error.Message, Does.Not.Contain("private"));
+        }
+    }
+
+    [Test]
     public async Task Capture_checks_exit_status_without_changing_script_RUN()
     {
         using ServiceProvider host = AutomateHost.Create();
