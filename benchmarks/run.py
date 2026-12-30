@@ -18,14 +18,15 @@ REPO = HERE.parent
 PROJECT = "Automate.NET.Benchmarks"
 ENCODINGS = ("o200k_base", "cl100k_base")
 VARIANTS = ("standalone", "library", "compact")
+DOMAIN_VARIANTS = ("domain", "extended")
 
 
 def read(path):
     return path.read_text(encoding="utf-8-sig").strip()
 
 
-def run(*command, cwd=REPO):
-    result = subprocess.run(command, cwd=cwd, capture_output=True, encoding="utf-8", timeout=60)
+def run(*command, cwd=REPO, env=None):
+    result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, encoding="utf-8", timeout=60)
     if result.returncode:
         raise RuntimeError(f"{command} exited {result.returncode}\n{result.stdout}\n{result.stderr}")
     return result.stdout, result.stderr
@@ -51,36 +52,46 @@ class Case:
         return self.directory is not None or bool(self.library_setup)
 
 
+def process_case(library, compact):
+    # The Git and .NET comparisons only use simple space-separated literals.
+    tools = [tool for tool in ("Git", "Dotnet") if f"await {tool}(" in library]
+    helpers = "\n".join(
+        f'static Task<string> {tool}(string args) => Capture("{tool.lower()}", args);'
+        for tool in tools
+    )
+    standalone = f"{library}\n\n{helpers}\n\n{read(HERE / 'capture.cs')}"
+    setup = "\n".join(
+        f'static async Task<string> {tool}(string args) => '
+        f"""await Automate.NET.Hosting.AutomateProcess.CaptureAsync("{tool.lower()}", args.Split(' '));"""
+        for tool in tools
+    )
+    return Case("Process", dict(standalone=standalone, library=library, compact=compact), setup)
+
+
 def original_case(file):
     name = file.stem
     library = read(file)
     compact = file.with_suffix(".autocs")
-    setup = ""
     if compact.exists():
-        # These historical comparisons only use simple space-separated literals.
-        tools = [tool for tool in ("Git", "Dotnet") if f"await {tool}(" in library]
-        helpers = "\n".join(
-            f'static Task<string> {tool}(string args) => Capture("{tool.lower()}", args);'
-            for tool in tools
-        )
-        standalone = f"{library}\n\n{helpers}\n\n{read(HERE / 'capture.cs')}"
-        setup = "\n".join(
-            f'static async Task<string> {tool}(string args) => '
-            f"""await Automate.NET.Hosting.AutomateProcess.CaptureAsync("{tool.lower()}", args.Split(' '));"""
-            for tool in tools
-        )
-        code = dict(standalone=standalone, library=library, compact=read(compact))
+        case = process_case(library, read(compact))
     else:
-        code = dict.fromkeys(VARIANTS, library)
+        case = Case("Control", dict.fromkeys(VARIANTS, library))
     script = file.with_suffix(".auto")
     if not script.exists():
         script = REPO / "demo" / f"{name}.auto"
     if script.exists():
-        code["auto"] = read(script)
-    return Case("Process" if compact.exists() else "Control", code, setup, script if script.exists() else None)
+        case.code["auto"] = read(script)
+        case.script = script
+    return case
 
 
 def scenario(folder):
+    if folder.parent.name == "git":
+        case = process_case(read(folder / "library.cs"), read(folder / "compact.autocs"))
+        case.group = "git"
+        case.code["domain"] = read(folder / "domain.cs")
+        case.code["extended"] = read(folder / "domain.autocs")
+        return case
     code = {key: read(folder / f"{key}.cs") for key in ("standalone", "library")}
     code["compact"] = read(folder / "compact.autocs")
     if not (folder / "expected.txt").is_file():
@@ -104,13 +115,17 @@ def load_cases(groups):
 
 
 def prepare(directory, compiler, name, case):
-    for variant in ("standalone", "library"):
-        if variant == "standalone" or case.compile_library:
-            (directory / f"{name}.{variant}.cs").write_text(case.source(variant), encoding="utf-8")
-    source = directory / f"{name}.autocs"
-    source.write_text(case.source("compact"), encoding="utf-8")
-    flags = ["--experimental-await"] if case.directory else []
-    run("dotnet", compiler, source, directory / f"{name}.compact.cs", *flags)
+    for variant in case.code:
+        if variant == "auto" or (variant == "library" and not case.compile_library):
+            continue
+        output = directory / f"{name}.{variant}.cs"
+        if variant in ("compact", "extended"):
+            source = output.with_suffix(".autocs")
+            source.write_text(case.source(variant), encoding="utf-8")
+            flags = ["--experimental-await"] if case.directory or variant == "extended" else []
+            run("dotnet", compiler, source, output, *flags)
+        else:
+            output.write_text(case.source(variant), encoding="utf-8")
 
 
 def normalize(name, output):
@@ -124,15 +139,20 @@ def normalize(name, output):
     return stdout, stderr
 
 
+def execute(binary, name, variant, cwd=REPO, env=None):
+    return run(
+        "dotnet", "exec", "--runtimeconfig", binary / f"{PROJECT}.runtimeconfig.json",
+        "--depsfile", binary / f"{PROJECT}.deps.json", binary / f"{name}.{variant}.dll", cwd=cwd, env=env
+    )
+
+
 def verify(binary, cli, name, case, temp):
     expected = None
     if case.directory:
         expected = ((case.directory / "expected.txt").read_text(encoding="utf-8-sig"), "")
 
-    for variant in (*VARIANTS, "auto"):
+    for variant in case.code:
         if variant == "library" and not case.compile_library:
-            continue
-        if variant == "auto" and not case.script:
             continue
         cwd = REPO
         if case.directory:
@@ -144,15 +164,16 @@ def verify(binary, cli, name, case, temp):
         if variant == "auto":
             result = run("dotnet", cli, "run", case.script)
         else:
-            result = run(
-                "dotnet", "exec", "--runtimeconfig", binary / f"{PROJECT}.runtimeconfig.json",
-                "--depsfile", binary / f"{PROJECT}.deps.json", binary / f"{name}.{variant}.dll", cwd=cwd
-            )
+            result = execute(binary, name, variant, cwd)
         actual = normalize(name, result)
         if expected is None:
             expected = actual
         elif expected != actual:
             raise RuntimeError(f"{name}/{variant} unexpected output\nexpected: {expected!r}\nactual: {actual!r}")
+
+
+def savings(counts, candidate, baseline):
+    return round(statistics.median(100 * (1 - row[candidate] / row[baseline]) for row in counts), 2)
 
 
 def summarize(counts):
@@ -161,14 +182,23 @@ def summarize(counts):
         "n": len(counts),
         "tokens": totals,
         "median_savings_pct": {
-            base: round(statistics.median(100 * (1 - row["compact"] / row[base]) for row in counts), 2)
-            for base in ("standalone", "library")
+            base: savings(counts, "compact", base) for base in ("standalone", "library")
         },
-        "library_vs_standalone_pct": round(
-            statistics.median(100 * (1 - row["library"] / row["standalone"]) for row in counts), 2
-        ),
+        "library_vs_standalone_pct": savings(counts, "library", "standalone"),
         "shortest_tokens": sum(min(row["compact"], row["library"]) for row in counts),
         "wins": sum(row["compact"] < row["library"] for row in counts),
+    }
+
+
+def domain_comparison(rows):
+    counts = [row for row in rows.values() if "domain" in row]
+    if not counts:
+        return None
+    return {
+        "n": len(counts),
+        "tokens": {variant: sum(row[variant] for row in counts) for variant in (*VARIANTS, *DOMAIN_VARIANTS)},
+        "domain_vs_helper_pct": savings(counts, "domain", "library"),
+        "extended_vs_domain_pct": savings(counts, "extended", "domain"),
     }
 
 
@@ -201,6 +231,20 @@ def report(cases, output):
                          f"{median['standalone']:+.2f}% | {median['library']:+.2f}% | "
                          f"{stats['wins']} | {stats['shortest_tokens']} |")
             print(name, group, stats["n"], median)
+        comparison = domain_comparison(rows)
+        if comparison:
+            results[name]["domain"] = comparison
+            print(name, "domain", comparison)
+            lines.extend(["", "### Domain API comparison", "",
+                          f"Median change from Git helper to C# snapshot: {comparison['domain_vs_helper_pct']:+.2f}%. "
+                          f"From C# snapshot to the same API with await binding: {comparison['extended_vs_domain_pct']:+.2f}%.",
+                          "", "| Task | Standalone | Git helper | Process binding | Snapshot C# | Snapshot .autocs |",
+                          "|---|---:|---:|---:|---:|---:|"])
+            for key, row in rows.items():
+                if "domain" in row:
+                    cells = " | ".join(str(row[k]) for k in (*VARIANTS, *DOMAIN_VARIANTS))
+                    lines.append(f"| {key} | {cells} |")
+            lines.extend(["", "### All tasks"])
         lines.extend(["", "| Task | Standalone | Library | .autocs | .auto | Library setup | Common fixture | vs library |",
                       "|---|---:|---:|---:|---:|---:|---:|---:|"])
         for key, row in rows.items():
@@ -217,6 +261,7 @@ def main():
     parser.add_argument("--artifacts-path", required=True, type=Path)
     parser.add_argument("--compiler", type=Path)
     parser.add_argument("--cli", type=Path)
+    parser.add_argument("--git-library", type=Path)
     parser.add_argument("--group", action="append", default=[], help="Select a category. Repeat for multiple categories.")
     args = parser.parse_args()
     root = args.artifacts_path.resolve()
@@ -236,6 +281,12 @@ def main():
     os.environ["DOTNET_NOLOGO"] = "1"
     os.environ["GIT_OPTIONAL_LOCKS"] = "0"
     cases = load_cases(args.group)
+    references = []
+    if any("domain" in case.code for case in cases.values()):
+        git = (args.git_library or bins / "Automate.NET.Git/release/Automate.NET.Git.dll").resolve()
+        if not git.is_file():
+            parser.error(f"Build the Git library in Release before benchmarking. Missing {git}")
+        references.append(f"-p:GitLibrary={git}")
     with tempfile.TemporaryDirectory(dir=output) as temp, ThreadPoolExecutor(max_workers=3) as pool:
         print(f"Transpiling {len(cases)} programs...", flush=True)
         jobs = [pool.submit(prepare, Path(temp), compiler, key, case) for key, case in cases.items()]
@@ -243,7 +294,7 @@ def main():
             job.result()
         subprocess.run(["dotnet", "build", HERE / f"{PROJECT}.csproj", "-c", "Release",
                         "--artifacts-path", root, f"-p:CasesDir={temp}", f"-p:CliDir={cli.parent}",
-                        "-m:4", "-v:q"], cwd=REPO, check=True)
+                        *references, "-m:4", "-v:q"], cwd=REPO, check=True)
         print("Checking outputs...", flush=True)
         binary = bins / PROJECT / "release"
         jobs = [pool.submit(verify, binary, cli, key, case, Path(temp)) for key, case in cases.items()]

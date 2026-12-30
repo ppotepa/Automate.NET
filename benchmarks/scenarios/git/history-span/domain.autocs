@@ -1,0 +1,4 @@
+using Automate.NET.Git;
+
+report := GitRepository.SnapshotAsync();
+Console.WriteLine(report.LastDay.DayNumber - report.FirstDay.DayNumber);

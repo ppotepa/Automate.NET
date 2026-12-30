@@ -83,6 +83,14 @@ Include tasks from a single hash to a full manifest. Compare standalone C#, C# w
 - [ ] 17. Compare the same domain API in C# and `.autocs` with realistic history, including an independent example.
 - [ ] 18. Check the per-category results, package behavior and compatibility before deciding which changes to retain.
 
+### Cycle 7 — two independent asynchronous results
+
+- [ ] 19. Provide one library call to start two independent operations, wait for both, and return a typed pair. Test synchronous throws, asynchronous failure, cancellation and result order.
+- [ ] 20. Compare a concise pair binding against the identical library method in C#, plus an idiomatic BCL implementation. Include heterogeneous results, a failure case and a rendezvous to check that both operations start.
+- [ ] 21. Check the effect of imports and independently authored tasks before deciding whether the syntax belongs in a project build.
+
+Prediction before measuring: the implicit library reference in a pair binding could make the local-import comparison look artificially good. Calculate a second median with a shared project import for the C# helper. Require 10% against that stronger baseline, with the same success and failure behavior, before considering default syntax.
+
 ## Status legend
 
 - `[x]` landed on `main` and represented in the changelog.

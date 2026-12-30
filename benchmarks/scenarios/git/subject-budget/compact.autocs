@@ -1,0 +1,2 @@
+subject := $git log -1 --format=%s;
+Console.WriteLine(subject.Length is > 0 and <= 72 ? "ok" : "review");

@@ -1,0 +1,8 @@
+branch := $git branch --show-current;
+subject := $git log -1 --format=%s;
+Console.WriteLine(subject.Contains("[skip ci]", StringComparison.OrdinalIgnoreCase) ? "skip" : branch switch
+{
+    "" => "verify",
+    "main" => "stable",
+    _ => "preview"
+});

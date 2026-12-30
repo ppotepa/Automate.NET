@@ -14,7 +14,8 @@ python -B benchmarks/run.py --artifacts-path "$ARTIFACTS"
 
 The runner expects the Release compiler and CLI from that build. Override
 their DLL paths with `--compiler` and `--cli` if needed. The CLI directory
-supplies the runtime assemblies for the same build. The runner compiles
+supplies the runtime assemblies for the same build. Use `--git-library` to
+override the Git package's DLL path. The runner compiles
 the cases as separate top-level C# programs, then executes them against the
 same working tree. A nonzero exit, timeout or different stdout/stderr fails
 the run. Only line endings and the order of the four parallel rows in
@@ -44,6 +45,24 @@ single-line binding to a .NET awaitable without adding knowledge of the API
 to the parser. The five `holdout` cases were designed separately before the
 first measurement and run after the JSON and HTTP comparisons were recorded.
 They now serve as regression cases.
+
+## Git comparisons
+
+The `git` scenarios are the exception to the fixed inputs rule. They read
+the current checkout and compare all variants against the BCL program.
+The runner constructs standalone C# from the task's `library.cs` and the
+same BCL process helper as in the original suite. The other four programs
+use a short C# command helper, process bindings, a typed C# snapshot and
+the same snapshot in `.autocs`. The latter two appear in the separate
+domain comparison. The main table remains comparable with earlier runs.
+
+After a successful suite, run `python -B benchmarks/profile_git.py --artifacts-path "$ARTIFACTS" --rounds 10`
+on the same revision. The script counts top-level Git invocations via a
+separate Trace2 run, rotates the five variants, checks every result and
+writes raw samples and medians to `benchmarks/git-profile.json` under the
+artifacts directory. Timings include startup of a fresh .NET process.
+Keep the machine quiet for timing comparisons. Small timing differences
+are sensitive to load. Token counts are independent of timings.
 
 ## Reading the numbers
 

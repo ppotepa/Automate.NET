@@ -1,0 +1,3 @@
+revision := $git log -1 --format=%as-%h;
+count := $git rev-list --count HEAD;
+Console.WriteLine($"{revision}.{count}");

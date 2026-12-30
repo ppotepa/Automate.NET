@@ -1,0 +1,2 @@
+head := $git log -1 --format=%h;
+Console.WriteLine(head);

@@ -1,0 +1,4 @@
+using Automate.NET.Git;
+
+report := GitRepository.SnapshotAsync();
+Console.WriteLine(report.Subject.Length is > 0 and <= 72 ? "ok" : "review");

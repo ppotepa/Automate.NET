@@ -66,6 +66,21 @@ File operations use UTF-8 and standard `System.Text.Json` defaults. Writes stage
 
 Use `GetAsync<T>(client, uri, cancellationToken)` for a typed GET with web JSON defaults and a caller-owned `HttpClient`. Both reads reject JSON null with `JsonException`. Missing files, HTTP errors and cancellation retain their .NET exception types. All three methods accept an optional final cancellation token.
 
+### Reading local Git history
+
+The optional `Automate.NET.Git` package works in ordinary C# and compiled `.autocs`. It uses the installed Git executable. It reads a trusted local checkout and requires at least one commit.
+
+```csharp
+using Automate.NET.Git;
+
+var repo = await GitRepository.SnapshotAsync(".");
+Console.WriteLine($"{repo.Branch ?? "detached"} @ {repo.Head} ({repo.CommitCount} commits)");
+```
+
+`GitSnapshot` also provides `Subject`, `FirstDay` and `LastDay`. The two dates are the earliest author date of any locally reachable root and the selected tip's author date, each in its original time zone. Clock skew can reverse them. Shallow checkouts expose only local history. A detached HEAD returns a null branch. Pass a cancellation token as the second argument.
+
+The report pins history reads to one revision and checks that HEAD is consistent when reading the branch. A change during that check raises `InvalidOperationException`. A full snapshot can traverse history twice. For just one field, a dedicated Git command can be cheaper.
+
 ### Measuring an await shorthand
 
 The comparison suite passes `--experimental-await` to the standalone compiler for new scenarios. With this flag, `state := ReadAsync<Checkpoint>("checkpoint.json");` declares a local equivalent to `var state = await (ReadAsync<Checkpoint>("checkpoint.json"));`. One complete, awaitable C# expression must fit on the line. An initial `$` still selects the process syntax. Roslyn checks the actual types. The feature stays outside the default grammar because savings in the first experiment fell below the [roadmap threshold](../ROADMAP.md).

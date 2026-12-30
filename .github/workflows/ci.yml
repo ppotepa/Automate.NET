@@ -38,7 +38,9 @@ jobs:
         shell: bash
         run: |
           python -m pip install -r benchmarks/requirements.txt
+          python -B -m unittest discover -s benchmarks
           python -B benchmarks/run.py --artifacts-path "$RUNNER_TEMP/comparisons" \
             --compiler src/Tooling/Automate.NET.Compiler/bin/Release/net8.0/Automate.NET.Compiler.dll \
+            --git-library src/Hosts/Automate.NET.Git/bin/Release/net8.0/Automate.NET.Git.dll \
             --cli src/Hosts/Automate.NET.Cli/bin/Release/net8.0/automate.dll
           cat "$RUNNER_TEMP/comparisons/benchmarks/report.md" >> "$GITHUB_STEP_SUMMARY"

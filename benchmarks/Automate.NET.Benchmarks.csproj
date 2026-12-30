@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(CliDir)/Automate.NET.*.dll;$(CliDir)/Microsoft.Extensions.*.dll" Condition="'$(CliDir)' != ''" />
+    <Reference Include="$(GitLibrary)" Condition="'$(GitLibrary)' != ''" />
   </ItemGroup>
 
   <!-- Compile separate top-level programs in a single build, using the SDK's compiler server. -->

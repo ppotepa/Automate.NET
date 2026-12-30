@@ -8,6 +8,8 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- An optional `Automate.NET.Git` package for typed repository snapshots. Six executable reports compare process calls and the shared domain library in C# and extended C#.
+
 - Typed JSON file reads, staged writes and HTTP GET via `AutomateJson` in the hosting library. C# and compiled `.autocs` can use the same methods.
 - Isolated benchmarks with checked output for JSON, offline HTTP and independent .NET tasks. The standalone compiler exposes an opt-in `--experimental-await` comparison for ordinary awaitable expressions.
 

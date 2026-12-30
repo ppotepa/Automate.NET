@@ -1,0 +1,5 @@
+using System.Text.Json;
+using Automate.NET.Git;
+
+report := GitRepository.SnapshotAsync();
+Console.WriteLine(JsonSerializer.Serialize(report));
