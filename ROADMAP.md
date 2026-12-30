@@ -65,6 +65,22 @@ Most of the gain comes from reusing process handling. The six-command report sav
 - [ ] 14. Compare typed HTTP requests on deterministic local responses, including failure and cancellation.
 - [ ] 15. Measure each candidate against reusable helpers on at least three tasks per category. Publish the decision before adding syntax to the supported surface.
 
+### Cycle 5 — experiment design
+
+The candidate `value := expression;` expands to `var value = await (expression);` in an explicitly opted-in `.autocs` file. The expression can use any compatible .NET library. The compiler does not need to know about file, HTTP or other domains.
+
+Before running the candidate, keep the 30 original tasks as a separate baseline and add at least four file JSON and four HTTP tasks. Cover invalid data, missing files, non-success HTTP responses and cancellation. Reserve three or more independent .NET tasks for a holdout after the first comparison. Compare each library with the same API in C# and extended C#, including imports. Keep common fixture code out of all variants and count it separately. Use isolated working directories and deterministic inputs, no live HTTP services. Verify expected results before counting tokens.
+
+Prediction: shared libraries should help multi-step operations more than replacing just `var` and `await`. Expect the latter to save less than 10% at the median. Preserve ties and regressions, report both encodings and keep failed candidates out of the default grammar. Report the shorter of two verified variants separately as a theoretical lower bound, never as the measured effect of syntax.
+
+The first eight fixtures passed on Windows. With `o200k_base`, median savings over the same library were 3.48% for file JSON and 3.11% for HTTP. The BCL already provides a concise HTTP JSON extension, and the proposed helper plus syntax was 3.80% longer at the median than standalone HTTP code. Keep the candidate opt-in. The independent set will use this same grammar and runner.
+
+### Cycle 6 — test a domain library
+
+- [ ] 16. Design a typed Git operation around the repository report and document failure behavior.
+- [ ] 17. Compare the same domain API in C# and `.autocs` with realistic history, including an independent example.
+- [ ] 18. Check the per-category results, package behavior and compatibility before deciding which changes to retain.
+
 ## Status legend
 
 - `[x]` landed on `main` and represented in the changelog.
