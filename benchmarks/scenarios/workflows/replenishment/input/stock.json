@@ -1,0 +1,5 @@
+[
+  {"Sku":"Z-21","OnHand":3,"InTransit":1,"Minimum":5,"Target":10},
+  {"Sku":"W-30","OnHand":0,"InTransit":5,"Minimum":5,"Target":20},
+  {"Sku":"B-70","OnHand":4,"InTransit":0,"Minimum":8,"Target":12}
+]

@@ -21,6 +21,7 @@ VARIANTS = ("standalone", "library", "compact")
 DOMAIN_VARIANTS = ("domain", "extended")
 PAIR_GROUPS = ("pair", "paircheck")
 ARGUMENT_GROUPS = ("argv", "argvcheck")
+WORKFLOW_GROUPS = ("workflows", "workflowcheck")
 PAIR_IMPORT = "using static Automate.NET.Hosting.AutomateTasks;"
 
 
@@ -53,6 +54,14 @@ class Case:
     def compile_library(self):
         # The original controls reuse the identical standalone executable.
         return self.directory is not None or bool(self.library_setup)
+
+    def fixtures(self):
+        if self.directory is None:
+            return [None]
+        extra = sorted(path for path in (self.directory / "more").glob("*") if path.is_dir())
+        if self.group in WORKFLOW_GROUPS and not extra:
+            raise ValueError(f"{self.directory} needs a second input set")
+        return [self.directory, *extra]
 
 
 def process_case(library, compact):
@@ -135,6 +144,8 @@ def prepare(directory, compiler, name, case):
                 flags = ["--experimental-pair"]
             elif case.group in ARGUMENT_GROUPS:
                 flags = ["--experimental-arguments"]
+            elif case.group in WORKFLOW_GROUPS:
+                flags = ["--experimental-await", "--experimental-pair"]
             else:
                 flags = ["--experimental-await"] if case.directory or variant == "extended" else []
             run("dotnet", compiler, source, output, *flags)
@@ -160,19 +171,31 @@ def execute(binary, name, variant, cwd=REPO, env=None):
     )
 
 
+def files_under(directory):
+    return {path.relative_to(directory): path.read_bytes()
+            for path in directory.rglob("*") if path.is_file()}
+
+
 def verify(binary, cli, name, case, temp):
+    for fixture in case.fixtures():
+        verify_fixture(binary, cli, name, case, temp, fixture)
+
+
+def verify_fixture(binary, cli, name, case, temp, fixture):
     expected = None
-    if case.directory:
-        expected = ((case.directory / "expected.txt").read_text(encoding="utf-8-sig"), "")
+    if fixture:
+        expected = ((fixture / "expected.txt").read_text(encoding="utf-8-sig"), "")
+        inputs = fixture / "input"
+        expected_files = files_under(inputs) | files_under(fixture / "expected-files")
+        data = "base" if fixture == case.directory else fixture.relative_to(case.directory).as_posix()
 
     for variant in case.code:
         if variant == "library" and not case.compile_library:
             continue
         cwd = REPO
-        if case.directory:
-            cwd = temp / "runs" / name / variant
+        if fixture:
+            cwd = temp / "runs" / name / variant / data
             cwd.mkdir(parents=True)
-            inputs = case.directory / "input"
             if inputs.is_dir():
                 shutil.copytree(inputs, cwd, dirs_exist_ok=True)
         if variant == "auto":
@@ -185,10 +208,17 @@ def verify(binary, cli, name, case, temp):
         else:
             result = execute(binary, name, variant, cwd)
         actual = normalize(name, result)
+        label = f"{name}/{variant}"
+        if fixture:
+            label += f" ({data})"
+            files = files_under(cwd)
+            wrong = sorted(str(k) for k in files.keys() | expected_files.keys() if files.get(k) != expected_files.get(k))
+            if wrong:
+                raise RuntimeError(f"{label} unexpected file changes: {wrong}")
         if expected is None:
             expected = actual
         elif expected != actual:
-            raise RuntimeError(f"{name}/{variant} unexpected output\nexpected: {expected!r}\nactual: {actual!r}")
+            raise RuntimeError(f"{label} unexpected output\nexpected: {expected!r}\nactual: {actual!r}")
 
 
 def savings(counts, candidate, baseline):
@@ -247,7 +277,9 @@ def shared_import_comparison(cases, rows, count):
 
 def report(cases, output):
     results = {}
+    fixtures = sum(len(case.fixtures()) for case in cases.values())
     lines = ["# Verified token comparisons", "",
+             f"Verified {len(cases)} tasks on {fixtures} input sets. Each task counts once.", "",
              "Savings are per-task medians. Positive values mean shorter programs.",
              "Best is the sum of the cheaper verified source per task (C# with helpers or .autocs)."]
     for name in ENCODINGS:
@@ -261,6 +293,7 @@ def report(cases, output):
             rows[key] = {variant: count(value) for variant, value in case.code.items()}
             rows[key]["setup"] = count(case.library_setup)
             rows[key]["common"] = count(case.setup) + count(case.support)
+            rows[key]["input_sets"] = len(case.fixtures())
         groups = {"All": summarize(list(rows.values()))}
         for group in sorted({case.group for case in cases.values()}):
             groups[group] = summarize([rows[k] for k, v in cases.items() if v.group == group])
@@ -306,7 +339,7 @@ def report(cases, output):
             lines.append(f"| {key} | {' | '.join(cells)} | {savings:+.2f}% |")
     (output / "report.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"Verified {len(cases)} tasks. Reports in {output}")
+    print(f"Verified {len(cases)} tasks on {fixtures} input sets. Reports in {output}")
 
 
 def main():

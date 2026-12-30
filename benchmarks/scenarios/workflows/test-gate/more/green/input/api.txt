@@ -1,0 +1,3 @@
+PASS GET /orders
+PASS PUT /orders/2
+PASS DELETE /orders/2

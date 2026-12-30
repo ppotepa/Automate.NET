@@ -35,6 +35,8 @@ class ComparisonTests(unittest.TestCase):
             path = Path(temp)
             (path / "input").mkdir()
             (path / "input" / "config").write_text("fresh")
+            (path / "expected-files").mkdir()
+            (path / "expected-files" / "config").write_text("changed")
             (path / "expected.txt").write_text("ok\n")
             case = run.Case("files", dict.fromkeys(run.VARIANTS, "test"), directory=path)
             calls = []
@@ -50,6 +52,50 @@ class ComparisonTests(unittest.TestCase):
                 run.verify(None, None, "case", case, path)
             self.assertEqual(calls, list(run.VARIANTS))
             self.assertEqual((path / "input" / "config").read_text(), "fresh")
+
+    def test_exact_files_are_checked_even_when_stdout_matches(self):
+        for action in ("extra", "removed", "newline", "missing"):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                (root / "expected.txt").write_text("ok\n")
+                (root / "input").mkdir()
+                (root / "input" / "a").write_bytes(b"one")
+                (root / "expected-files").mkdir()
+                (root / "expected-files" / "b").write_bytes(b"two")
+                case = run.Case("files", dict.fromkeys(run.VARIANTS, "test"), directory=root)
+
+                def execute(binary, name, variant, cwd):
+                    if action != "missing":
+                        (cwd / "b").write_bytes(b"two\n" if action == "newline" else b"two")
+                    if action == "extra":
+                        (cwd / "temp").touch()
+                    if action == "removed":
+                        (cwd / "a").unlink()
+                    return "ok\n", ""
+
+                with patch.object(run, "execute", execute):
+                    with self.assertRaisesRegex(RuntimeError, "unexpected file changes"):
+                        run.verify(None, None, "case", case, root)
+
+    def test_every_variant_runs_on_each_fixture_in_a_fresh_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case = run.Case("workflows", dict.fromkeys(run.VARIANTS, "test"), directory=root)
+            with self.assertRaises(ValueError):
+                case.fixtures()
+            for path, text in [(root, "first"), (root / "more" / "empty", "second")]:
+                (path / "input").mkdir(parents=True)
+                (path / "input" / "value").write_text(text)
+                (path / "expected.txt").write_text(text)
+            dirs = set()
+
+            def execute(binary, name, variant, cwd):
+                dirs.add(cwd)
+                return (cwd / "value").read_text(), ""
+
+            with patch.object(run, "execute", execute):
+                run.verify(None, None, "case", case, root)
+            self.assertEqual(len(dirs), 6)
 
     def test_wrong_expected_output_or_stderr_fails_even_if_variants_agree(self):
         for result in [("bad\n", ""), ("ok\n", "unexpected error")]:

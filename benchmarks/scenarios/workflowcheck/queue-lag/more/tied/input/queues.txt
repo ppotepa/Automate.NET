@@ -1,0 +1,2 @@
+scope B.json
+scope A.json

@@ -133,11 +133,13 @@ Keep the API for ordered operations. Returning all results costs memory proporti
 
 ### Cycle 11 — measure complete workflows
 
-- [ ] 31. Extend correctness checks to output files and multiple input sets with different expected behavior.
-- [ ] 32. Compare four complete workflows including validation, transformation and reporting. Allow existing optional syntax in the same file.
-- [ ] 33. Freeze the programs and method before checking four more independent workflows. Count each program once regardless of the number of input sets.
+- [x] 31. Extend correctness checks to output files and multiple input sets with different expected behavior.
+- [x] 32. Compare four complete workflows including validation, transformation and reporting. Allow existing optional syntax in the same file.
+- [x] 33. Freeze the programs and method before checking four more independent workflows. Count each program once regardless of the number of input sets.
 
 Expect combining small shortcuts to have limited impact on the full program. Include imports on both sides, charge each variant for its own operations, and only exclude shared input fixtures and data types. Verify exact output files in addition to stdout and stderr. An incorrect result disqualifies a comparison.
+
+Across eight programs with two input sets each, all 48 executions produced the expected console and file results. On `o200k_base` the first four saved 11.98% over standalone C# and 2.36% over the same library. The next four saved 7.50% and 3.81%. The corresponding `cl100k_base` figures were 9.33% and 2.46%, then 4.13% and 3.92%. A release check with a fallback after HTTP 404 needed no syntax changes at all. The results describe these input sets. They do not establish equal behavior for interrupted writes or every possible error.
 
 ### Cycle 12 — evaluate repeated process calls
 

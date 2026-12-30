@@ -1,0 +1,6 @@
+sales@example.org
+ops@example.org
+
+partner@example.net
+OPS@example.org
+staff@example.org

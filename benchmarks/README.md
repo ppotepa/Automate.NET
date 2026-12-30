@@ -39,6 +39,18 @@ It prepends optional `setup.cs` and appends optional `support.cs` verbatim
 to every variant. Reserve those for common fixtures such as DTOs or offline
 HTTP handlers. Their token cost appears in the report.
 
+For isolated scenarios, every file in `input/` must remain byte-for-byte
+unchanged unless replaced in `expected-files/`. Place the exact bytes of
+new or changed files at the corresponding paths in `expected-files/`. Git
+preserves their line endings. A missing output, extra file or unintended
+edit fails the run, even if a program prints the correct answer.
+
+Add additional inputs under `more/<name>/`, each with its own `expected.txt`
+and optional `input/` and `expected-files/`. The runner compiles each program
+once and executes it in a fresh directory per input set. Token counts are
+per program. Both `workflows` and `workflowcheck` require multiple input
+sets and enable the existing await and pair experiments together.
+
 The original 30 cases run in the repository. The JSON, HTTP and holdout cases test
 `--experimental-await` in the compiler. This opt-in shorthand allows a
 single-line binding to a .NET awaitable without adding knowledge of the API

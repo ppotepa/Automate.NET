@@ -1,0 +1,5 @@
+smoke: 0/1 failed
+db: 0/2 failed
+workers: 0/1 failed
+api: 0/3 failed
+Release allowed

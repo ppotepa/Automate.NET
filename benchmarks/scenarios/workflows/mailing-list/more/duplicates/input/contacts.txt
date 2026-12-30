@@ -1,0 +1,4 @@
+team@example.org
+TEAM@example.org
+team@example.org
+hr@example.net
