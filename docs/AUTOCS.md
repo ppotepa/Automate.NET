@@ -113,6 +113,20 @@ If both fail, the helper propagates the exception from awaiting the non-generic 
 
 With the standalone compiler's `--experimental-pair` flag the declaration above can be written on one line as `parallel (text, lines) := (File.ReadAllTextAsync("title.txt"), File.ReadAllLinesAsync("items.txt"));`. Each operation must return a `Task<T>` from a synchronous parameterless lambda. The compiler supplies the two lambdas. The flag is off by default and the build package does not enable it.
 
+### Limiting concurrent work
+
+```csharp
+using static Automate.NET.Hosting.AutomateBatch;
+
+var paths = File.ReadAllLines("chapters.txt");
+var chapters = await MapAsync(paths, 3, File.ReadAllTextAsync);
+Console.WriteLine(string.Join(Environment.NewLine, chapters));
+```
+
+`MapAsync` takes a finite sequence, a positive concurrency limit, a function returning `Task<TResult>` and an optional cancellation token. It reads the sequence once and returns an array in input order. The limit controls concurrent operations. All results are stored in memory, so consider `Parallel.ForEachAsync` for reductions that can discard each item immediately.
+
+The callback receives a worker token. Pass it to cancellable APIs. A failure or caller cancellation signals the workers and the helper waits for started work to finish. Callbacks that ignore cancellation can delay completion. When the input already consists of a few fixed tasks within the limit, `Task.WhenAll` may be simpler.
+
 ### Measuring an await shorthand
 
 The comparison suite passes `--experimental-await` to the standalone compiler for new scenarios. With this flag, `state := ReadAsync<Checkpoint>("checkpoint.json");` declares a local equivalent to `var state = await (ReadAsync<Checkpoint>("checkpoint.json"));`. One complete, awaitable C# expression must fit on the line. An initial `$` still selects the process syntax. Roslyn checks the actual types. The feature stays outside the default grammar because savings in the first experiment fell below the [roadmap threshold](../ROADMAP.md).
