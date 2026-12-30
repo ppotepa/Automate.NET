@@ -1,0 +1,5 @@
+west 2: 128 MiB
+cache: 1024 MiB
+apac: 32 MiB
+east $1: 64 MiB
+Total per thread across workers: 1248 MiB

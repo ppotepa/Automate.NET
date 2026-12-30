@@ -8,6 +8,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- Ten examples of running multiple Git commands with a concurrency limit and ordered results. The C# and extended variants share the same process helper.
 - Workflow benchmarks now check file contents and repeat programs on multiple input sets, including invalid data and offline HTTP failures.
 - `AutomateBatch.MapAsync` applies an asynchronous operation to a finite sequence with bounded concurrency, preserves input order and waits for active work on cancellation or failure.
 - An opt-in `--experimental-arguments` flag for the standalone compiler and ten offline scenarios comparing individual string arguments. The process capture helper rejects null or NUL-containing argument values before launch.

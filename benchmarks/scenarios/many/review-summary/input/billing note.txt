@@ -1,0 +1,5 @@
+Check currency conversions
+
+Review: Billing
+Issue: FIN-31
+Review: QA

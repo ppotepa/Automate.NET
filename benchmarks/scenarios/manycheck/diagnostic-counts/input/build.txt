@@ -1,0 +1,6 @@
+Map.cs(12,5): warning CS8602: Dereference of a possibly null reference.
+Fetch.cs(3,14): error CS0246: The type or namespace name 'Cache' could not be found.
+Queue.cs(11,2): warning CS0618: 'Queue.Close()' is obsolete.
+Web.cs(17,11): warning CS8602: Dereference of a possibly null reference.
+Web.cs(21,8): warning CS8602: Dereference of a possibly null reference.
+App.cs(1,8): error CS0246: The type or namespace name 'Agent' could not be found.

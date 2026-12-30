@@ -1,0 +1,5 @@
+Refresh the cache
+
+Issue: OPS-22
+Review: Platform
+Review: QA

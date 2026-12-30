@@ -1,0 +1,4 @@
+refs/heads/release/hotfix
+refs/heads/main
+refs/heads/feature/report
+refs/heads/feature/upgrade

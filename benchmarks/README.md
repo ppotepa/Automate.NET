@@ -86,6 +86,17 @@ string for each argument. The runner appends `git-arguments.cs` to the C#
 call site for a standalone BCL program. The library comparison uses
 `Git(params string[] args)` and counts the shared helper separately.
 
+## Repeated process calls
+
+The `many` and `manycheck` tasks run a limited number of Git processes at
+once and collect their output in input order. The standalone programs include
+[`git-each.cs`](git-each.cs). The other two variants share
+[`git-each-helper.cs`](git-each-helper.cs), which combines `MapAsync` and
+`CaptureAsync`. That helper appears once in the setup column. Both use the
+same argument arrays. The extended version shortens the call using the
+existing await experiment. The proposed `map` syntax in the roadmap was
+discarded before compilation and is excluded from all verified totals.
+
 ## Parallel operations
 
 Run `--group pair --group paircheck` to reproduce the six initial comparisons

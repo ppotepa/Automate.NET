@@ -1,0 +1,4 @@
+west 2.ini
+cache.ini
+apac.ini
+east $1.ini

@@ -1,0 +1,6 @@
+--- a/feed.txt
++++ b/feed.txt
+@@ -1,2 +1 @@
+-daily
+-weekly
++monthly

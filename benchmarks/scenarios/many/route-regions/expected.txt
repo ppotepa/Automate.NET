@@ -1,0 +1,4 @@
+/eu/orders -> west
+/accounts -> default
+/eu/exports/jobs -> batch
+/asia/stock -> east

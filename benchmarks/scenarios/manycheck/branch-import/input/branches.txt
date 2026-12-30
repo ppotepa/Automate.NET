@@ -1,0 +1,6 @@
+release//hotfix
+main
+/feature/report
+release/hotfix
+feature//upgrade
+/main

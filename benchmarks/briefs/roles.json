@@ -1,0 +1,5 @@
+{
+  "standalone": "Use only standard C# and the .NET 8 BCL. Include any helpers in the submitted source.",
+  "library": "Use ordinary C#, the .NET 8 BCL and any relevant Automate.NET.Hosting helpers, including AutomateJson, AutomateBatch, AutomateTasks and AutomateProcess. Include any additional helpers in the submitted source.",
+  "compact": "Use .autocs with the .NET 8 BCL and any relevant Automate.NET.Hosting helpers, including AutomateJson, AutomateBatch, AutomateTasks and AutomateProcess. The await, pair and argument experiments are enabled. Use shortcuts only when helpful. Include any additional helpers in the submitted source."
+}

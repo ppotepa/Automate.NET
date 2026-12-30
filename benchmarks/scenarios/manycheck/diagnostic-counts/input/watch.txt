@@ -1,0 +1,3 @@
+warning CS8602
+error CS0246
+warning CS0618

@@ -143,11 +143,21 @@ Across eight programs with two input sets each, all 48 executions produced the e
 
 ### Cycle 12 — evaluate repeated process calls
 
-- [ ] 34. Write six tasks with explicit limits and ordered results and four independent checks using only local Git commands on isolated inputs.
-- [ ] 35. Estimate the potential savings of `tags := map(file in files, 3) $git config --file $file --get release.tag;` against `var tags = await GitEach(files, 3, file => ["config", "--file", file, "--get", "release.tag"]);`.
-- [ ] 36. If the estimate misses 10% on either cohort, test library composition without adding grammar. Otherwise prototype, test failures and cancellation, and require executable results before a syntax decision.
+- [x] 34. Write six tasks with explicit limits and ordered results and four independent checks using only local Git commands on isolated inputs.
+- [x] 35. Estimate the potential savings of `tags := map(file in files, 3) $git config --file $file --get release.tag;` against `var tags = await GitEach(files, 3, file => ["config", "--file", file, "--get", "release.tag"]);`.
+- [x] 36. If the estimate misses 10% on either cohort, test library composition without adding grammar. Otherwise prototype, test failures and cancellation, and require executable results before a syntax decision.
 
 The challenge is a short reusable C# helper backed by the same ordered map and process APIs. Treat estimates from uncompiled code only as a screen for discarding weak candidates. Keep them out of the verified benchmark results. Include the helper cost separately. The prediction is that compact commands can save tokens with many flags but that a general `map` prefix and reporting code may erase those savings.
+
+The uncompiled proposal saved an estimated 6.70% and 6.19% on `o200k_base` and 7.54% and 6.50% on `cl100k_base`. Discard the proposed syntax. In the verified programs, C# using an ordered map and process capture saved 78.58% and 73.65% against the two standalone groups. Reusing the same helper with the existing await option saved another 3.10% and 2.10%. Standalone includes process handling in each program, which makes the difference much larger than in a project sharing that code.
+
+### Cycle 13 — independent implementations
+
+- [ ] 37. Freeze one [task brief](benchmarks/briefs/tasks.md), [three roles](benchmarks/briefs/roles.json) and three input sets per task before comparing solutions.
+- [ ] 38. Assign one author per role with no access to the other submissions during implementation. Check the first submissions before giving feedback, and record any repairs.
+- [ ] 39. Verify the resulting 100 programs, compare token counts across both encodings and distinguish source size from total authoring cost.
+
+The three tasks cover data reconciliation, bounded log processing and local Git configuration. Give each author the same brief plus the assigned role and the relevant API reference. Permit ordinary C# in the extended arm. Compare authored source and separately the cost of the common brief plus role text. The authors have prior experience in this repository. A fixed assignment per role confounds author and language effects. This descriptive exercise cannot measure whole-session token use or establish a causal advantage.
 
 ## Status legend
 

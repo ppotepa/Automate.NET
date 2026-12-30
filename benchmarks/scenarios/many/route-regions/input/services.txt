@@ -1,0 +1,4 @@
+https://services.invalid/eu/orders
+https://services.invalid/accounts
+https://services.invalid/eu/exports/jobs
+https://services.invalid/asia/stock

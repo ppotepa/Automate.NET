@@ -21,6 +21,7 @@ VARIANTS = ("standalone", "library", "compact")
 DOMAIN_VARIANTS = ("domain", "extended")
 PAIR_GROUPS = ("pair", "paircheck")
 ARGUMENT_GROUPS = ("argv", "argvcheck")
+MANY_GROUPS = ("many", "manycheck")
 WORKFLOW_GROUPS = ("workflows", "workflowcheck")
 PAIR_IMPORT = "using static Automate.NET.Hosting.AutomateTasks;"
 
@@ -47,7 +48,8 @@ class Case:
     support: str = ""
 
     def source(self, variant):
-        suffix = self.library_setup if variant == "library" else ""
+        shared = variant == "library" or (variant == "compact" and self.group in MANY_GROUPS)
+        suffix = self.library_setup if shared else ""
         return "\n\n".join(s for s in (self.setup, self.code[variant], suffix, self.support) if s)
 
     @property
@@ -112,6 +114,9 @@ def scenario(folder):
     if folder.parent.name in ARGUMENT_GROUPS:
         standalone = library + "\n\n" + read(HERE / "git-arguments.cs")
         setup = 'static Task<string> Git(params string[] args) => Automate.NET.Hosting.AutomateProcess.CaptureAsync("git", args);'
+    elif folder.parent.name in MANY_GROUPS:
+        standalone = library + "\n\n" + read(HERE / "git-each.cs")
+        setup = read(HERE / "git-each-helper.cs")
     else:
         standalone = read(folder / "standalone.cs")
     code = dict(standalone=standalone, library=library, compact=read(folder / "compact.autocs"))
@@ -200,7 +205,7 @@ def verify_fixture(binary, cli, name, case, temp, fixture):
                 shutil.copytree(inputs, cwd, dirs_exist_ok=True)
         if variant == "auto":
             result = run("dotnet", cli, "run", case.script)
-        elif case.group in ARGUMENT_GROUPS:
+        elif case.group in ARGUMENT_GROUPS + MANY_GROUPS:
             env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
             env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                        GIT_CEILING_DIRECTORIES=str(cwd.parent))
