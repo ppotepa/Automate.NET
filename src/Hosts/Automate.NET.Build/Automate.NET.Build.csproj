@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Build trusted .autocs files alongside C# with the Automate.NET process extension.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackAutomateCompiler</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Automate.NET.Hosting/Automate.NET.Hosting.csproj" />
+    <ProjectReference Include="../../Tooling/Automate.NET.Compiler/Automate.NET.Compiler.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="Automate.NET.Build.targets" Pack="true" PackagePath="build/" />
+    <None Include="_._" Pack="true" PackagePath="lib/$(TargetFramework)/" />
+  </ItemGroup>
+  <Target Name="PackAutomateCompiler">
+    <MSBuild Projects="@(ProjectReference->WithMetadataValue('ReferenceOutputAssembly', 'false'))" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_Compiler" />
+    </MSBuild>
+    <PropertyGroup>
+      <_ToolDir>%(_Compiler.RootDir)%(_Compiler.Directory)</_ToolDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(_ToolDir)*.dll;$(_ToolDir)*.deps.json;$(_ToolDir)*.runtimeconfig.json"
+                              PackagePath="tools/net8.0/any/" />
+    </ItemGroup>
+  </Target>
+</Project>

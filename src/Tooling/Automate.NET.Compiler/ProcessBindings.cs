@@ -1,0 +1,110 @@
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Automate.NET.Compiler;
+
+public sealed class BindingSyntaxException(int line, int column, string message) : Exception(message)
+{
+    public int Line { get; } = line;
+    public int Column { get; } = column;
+}
+
+public static class ProcessBindings
+{
+    // Let the C# lexer decide which lines are active code. A textual search alone
+    // would also rewrite comments, raw strings and disabled preprocessor regions.
+    public static string Translate(string source, IEnumerable<string>? defines = null)
+    {
+        if (!source.Contains(":=", StringComparison.Ordinal))
+            return source;
+
+        SourceText text = SourceText.From(source);
+        var changes = new List<TextChange>();
+        var options = CSharpParseOptions.Default.WithPreprocessorSymbols(defines ?? []);
+        int consumed = 0;
+        foreach (SyntaxToken token in SyntaxFactory.ParseTokens(source, options: options))
+        {
+            if (!token.IsKind(SyntaxKind.IdentifierToken) || token.SpanStart < consumed)
+                continue;
+
+            TextLine line = text.Lines.GetLineFromPosition(token.SpanStart);
+            if (!source.AsSpan(line.Start, token.SpanStart - line.Start).IsWhiteSpace())
+                continue;
+
+            int position = token.Span.End;
+            SkipSpace(source, ref position, line.End);
+            if (!source.AsSpan(position, line.End - position).StartsWith(":=", StringComparison.Ordinal))
+                continue;
+
+            changes.Add(ParseBinding(source, line, token, position + 2));
+            consumed = line.End;
+        }
+        return changes.Count == 0 ? source : text.WithChanges(changes).ToString();
+    }
+
+    private static TextChange ParseBinding(string source, TextLine line, SyntaxToken name, int position)
+    {
+        BindingSyntaxException Error(string message) => new(line.LineNumber + 1, position - line.Start + 1, message);
+
+        SkipSpace(source, ref position, line.End);
+        if (position == line.End || source[position] != '$')
+            throw Error("Expected a process binding such as 'branch := $git status;'.");
+        position++;
+        if (position == line.End || char.IsWhiteSpace(source[position]) || source[position] == ';')
+            throw Error("Expected a program name immediately after '$'.");
+
+        var result = new StringBuilder("var ").Append(name.Text)
+            .Append(" = await global::Automate.NET.Hosting.AutomateProcess.CaptureAsync(");
+        int count = 0;
+        while (position < line.End && source[position] != ';')
+        {
+            string value;
+            if (source[position] == '"')
+            {
+                SyntaxToken literal = SyntaxFactory.ParseToken(source[position..line.End]);
+                if (!literal.IsKind(SyntaxKind.StringLiteralToken) || literal.ContainsDiagnostics)
+                    throw Error("Expected a complete double-quoted C# string literal.");
+                value = literal.ValueText;
+                position += literal.Span.Length;
+                if (position < line.End && !char.IsWhiteSpace(source[position]) && source[position] != ';')
+                    throw Error("Separate arguments with whitespace.");
+            }
+            else
+            {
+                int start = position;
+                if (source.AsSpan(position).StartsWith("//", StringComparison.Ordinal))
+                    throw Error("End the binding with ';' before a comment, or quote the argument.");
+                while (position < line.End && !char.IsWhiteSpace(source[position]) && source[position] != ';')
+                {
+                    if ("\"'|&<>$".Contains(source[position]) || source.AsSpan(position).StartsWith("/*", StringComparison.Ordinal))
+                        throw Error("Quote this literal argument. Shell expressions are not supported.");
+                    position++;
+                }
+                value = source[start..position];
+            }
+
+            if (count == 0 && string.IsNullOrWhiteSpace(value))
+                throw Error("The program name cannot be empty.");
+            if (count++ != 0)
+                result.Append(", ");
+            result.Append(SymbolDisplay.FormatLiteral(value, quote: true));
+            SkipSpace(source, ref position, line.End);
+        }
+        if (position == line.End)
+            throw Error("End the process binding with ';' on the same line.");
+
+        int end = ++position;
+        SkipSpace(source, ref position, line.End);
+        if (position < line.End && !source.AsSpan(position).StartsWith("//", StringComparison.Ordinal))
+            throw Error("Put the following statement on a new line.");
+        return new TextChange(TextSpan.FromBounds(name.SpanStart, end), result.Append(");").ToString());
+    }
+
+    private static void SkipSpace(string source, ref int position, int end)
+    {
+        while (position < end && char.IsWhiteSpace(source[position]))
+            position++;
+    }
+}

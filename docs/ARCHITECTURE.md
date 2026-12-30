@@ -1,6 +1,12 @@
 # Architecture
 
-Automate.NET has one compiler/runtime architecture and no legacy execution path.
+Automate.NET supports planned `.auto` scripts and an experimental [C# extension](AUTOCS.md) for trusted projects. Both paths use the same process implementation.
+
+## Compiled C# path
+
+`Automate.NET.Build` runs the compiler in Tooling before `CoreCompile`. The Roslyn lexer identifies active code. The translator replaces only line-leading process bindings and emits C# in the project's intermediate directory. The regular C# compiler resolves types and overloads in the consuming project. No script AST or interpreter is required for compiled calls.
+
+`AutomateProcess.CaptureAsync` in Hosting selects the standard foreground process operation. Both this API and `BoundExecutor` use `OperationExecutor` for policy checks, timeouts, transactions and events. Scripts retain the typed process result. The C# helper projects successful results to trimmed text and reports a nonzero exit as a failure. Only the explicit host overload uses that host's policy. Direct .NET calls are outside the script planner's visibility.
 
 ## Repository layers
 

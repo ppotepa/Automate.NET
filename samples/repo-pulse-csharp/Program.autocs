@@ -1,0 +1,8 @@
+branch := $git rev-parse --abbrev-ref HEAD;
+head := $git log -1 --format=%h;
+headSubject := $git log -1 --format=%s;
+commitText := $git rev-list --count HEAD;
+firstDay := $git log --max-parents=0 --format=%as HEAD;
+lastDay := $git log -1 --format=%as;
+
+Console.WriteLine($"{branch} {head} {headSubject} {commitText} {firstDay} {lastDay}");

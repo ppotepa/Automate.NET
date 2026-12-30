@@ -1,0 +1,31 @@
+<Project>
+  <PropertyGroup>
+    <_AutomatePackagedCompiler>$(MSBuildThisFileDirectory)../tools/net8.0/any/Automate.NET.Compiler.dll</_AutomatePackagedCompiler>
+  </PropertyGroup>
+  <ItemGroup>
+    <_AutomateSource Include="**/*.autocs" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+  </ItemGroup>
+  <Target Name="AutomateTranslate" BeforeTargets="CoreCompile" Condition="'@(_AutomateSource)' != ''">
+    <!-- The checkout sample references the compiler project. Installed projects use the bundled tool. -->
+    <MSBuild Projects="$(AutomateCompilerProject)" Targets="GetTargetPath" Condition="'$(AutomateCompilerProject)' != ''">
+      <Output TaskParameter="TargetOutputs" ItemName="_CompilerPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <_CompilerFile Condition="'$(AutomateCompilerProject)' != ''">@(_CompilerPath)</_CompilerFile>
+      <_CompilerFile Condition="'$(AutomateCompilerProject)' == ''">$(_AutomatePackagedCompiler)</_CompilerFile>
+      <_AutomateSymbols>$(DefineConstants.Replace(';', ','))</_AutomateSymbols>
+      <_AutomateCommand Condition="'$(OS)' == 'Windows_NT'">dotnet "%AUTOMATE_COMPILER%" "%AUTOMATE_INPUT%" "%AUTOMATE_OUTPUT%" "%AUTOMATE_SYMBOLS%" "$(Nullable)"</_AutomateCommand>
+      <_AutomateCommand Condition="'$(OS)' != 'Windows_NT'">dotnet "$AUTOMATE_COMPILER" "$AUTOMATE_INPUT" "$AUTOMATE_OUTPUT" "$AUTOMATE_SYMBOLS" "$(Nullable)"</_AutomateCommand>
+    </PropertyGroup>
+    <ItemGroup>
+      <_AutomateSource>
+        <Generated>$(IntermediateOutputPath)autocs/%(RecursiveDir)%(Filename).autocs.g.cs</Generated>
+      </_AutomateSource>
+    </ItemGroup>
+    <Exec Command="$(_AutomateCommand)" EnvironmentVariables="AUTOMATE_COMPILER=$(_CompilerFile);AUTOMATE_INPUT=%(_AutomateSource.FullPath);AUTOMATE_OUTPUT=%(_AutomateSource.Generated);AUTOMATE_SYMBOLS=$(_AutomateSymbols)" />
+    <ItemGroup>
+      <Compile Include="@(_AutomateSource->'%(Generated)')" />
+      <FileWrites Include="@(_AutomateSource->'%(Generated)')" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AutomateCompilerProject>../../src/Tooling/Automate.NET.Compiler/Automate.NET.Compiler.csproj</AutomateCompilerProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(AutomateCompilerProject)" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Hosts/Automate.NET.Hosting/Automate.NET.Hosting.csproj" />
+  </ItemGroup>
+  <Import Project="../../src/Hosts/Automate.NET.Build/Automate.NET.Build.targets" />
+</Project>

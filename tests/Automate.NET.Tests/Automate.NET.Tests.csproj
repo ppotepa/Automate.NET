@@ -5,6 +5,7 @@
     <ProjectReference Include="../../src/Hosts/Automate.NET.Hosting/Automate.NET.Hosting.csproj" />
     <ProjectReference Include="../../src/Hosts/Automate.NET.LanguageServer/Automate.NET.LanguageServer.csproj" />
     <ProjectReference Include="../../src/Tooling/Automate.NET.SDK/Automate.NET.SDK.csproj" />
+    <ProjectReference Include="../../src/Tooling/Automate.NET.Compiler/Automate.NET.Compiler.csproj" />
     <ProjectReference Include="../../src/Tooling/Automate.NET.Tooling/Automate.NET.Tooling.csproj" />
     <ProjectReference Include="../../src/Modules/Ecosystem/Automate.NET.Ecosystem/Automate.NET.Ecosystem.csproj" />
     <ProjectReference Include="../../src/Modules/Identity/Automate.NET.Identity/Automate.NET.Identity.csproj" />
