@@ -1,7 +1,7 @@
-# Flu shell conformance
+# Automate.NET shell conformance
 
 `0.2.0-alpha.2` establishes the native-process contract currently supported by
-FluNET.Classic. It makes Flu useful for common non-interactive process work while
+Automate.NET. It makes Automate.NET useful for common non-interactive process work while
 keeping the canonical syntax as simple English sentences.
 
 ## Current contract
@@ -30,7 +30,7 @@ keeping the canonical syntax as simple English sentences.
 
 ## Canonical syntax
 
-```flu
+```auto
 CREATE PROCESS FROM "dotnet" WITH "--version" INTO [spec], THEN
 RUN [spec] INTO [version].
 CREATE PROCESS FROM "git" WITH "status", "--short" INTO [spec], THEN
@@ -38,7 +38,7 @@ RUN [spec] INTO [status].
 REQUIRE [status] IS OK.
 ```
 
-The argument values are passed directly to the executable through an argument list. Flu does not invoke an implicit `cmd`, PowerShell or Unix shell, and does not split or re-interpret argument strings after binding. The legacy `ProcessSpec.Arguments` string remains available for directly constructed specs.
+The argument values are passed directly to the executable through an argument list. Automate.NET does not invoke an implicit `cmd`, PowerShell or Unix shell, and does not split or re-interpret argument strings after binding. The legacy `ProcessSpec.Arguments` string remains available for directly constructed specs.
 
 `ProcessResult` exposes `ExitCode`, `StdOut`, `StdErr`, `Duration` and `IsOk`.
 Background execution returns a `ProcessHandle` with `ID`, `SPEC`, `STARTEDAT`
@@ -47,10 +47,10 @@ and process handles.
 
 ## Safety contract
 
-Native execution requires `process.execute`. `fluc plan` reports the requested and resolved executable, argument count, result type, capability and effective execution policy before running the process. Sensitive values are redacted in plans, traces, diagnostics and verbose output.
+Native execution requires `process.execute`. `automate plan` reports the requested and resolved executable, argument count, result type, capability and effective execution policy before running the process. Sensitive values are redacted in plans, traces, diagnostics and verbose output.
 
-Process start failures and missing executables use `FLU-PROC-002`. A process timeout uses `FLU-PROC-003`; caller cancellation remains the normal cancellation result. A process that starts and exits with a non-zero code still produces a `ProcessResult` with `IsOk` set to `false`, allowing the program to inspect or explicitly require success.
+Process start failures and missing executables use `AUTO-PROC-002`. A process timeout uses `AUTO-PROC-003`; caller cancellation remains the normal cancellation result. A process that starts and exits with a non-zero code still produces a `ProcessResult` with `IsOk` set to `false`, allowing the program to inspect or explicitly require success.
 
 ## Conformance fixture
 
-`tests/FluNET.Classic.ProcessFixture` is a platform-neutral executable used by tests for argument boundaries, stdout/stderr, exit codes, sleep/cancellation, environment and working-directory behavior. Tests must not depend on the quoting behavior of PowerShell, `cmd` or `/bin/sh`.
+`tests/Automate.NET.ProcessFixture` is a platform-neutral executable used by tests for argument boundaries, stdout/stderr, exit codes, sleep/cancellation, environment and working-directory behavior. Tests must not depend on the quoting behavior of PowerShell, `cmd` or `/bin/sh`.

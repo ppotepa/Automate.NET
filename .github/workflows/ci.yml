@@ -17,8 +17,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet restore FluNET.sln
-      - run: dotnet format FluNET.sln whitespace --no-restore --verify-no-changes
-      - run: dotnet build FluNET.sln --configuration Release --no-restore
-      - run: dotnet test FluNET.sln --configuration Release --no-build --verbosity normal
-      - run: dotnet pack FluNET.sln --configuration Release --no-build --no-restore --output artifacts/packages
+      - run: dotnet restore Automate.NET.sln
+      - run: dotnet format Automate.NET.sln whitespace --no-restore --verify-no-changes
+      - run: dotnet build Automate.NET.sln --configuration Release --no-restore
+      - name: Validate the CLI and example projects
+        shell: bash
+        run: |
+          dotnet src/Hosts/Automate.NET.Cli/bin/Release/net8.0/automate.dll --help
+          dotnet src/Hosts/Automate.NET.Cli/bin/Release/net8.0/automate.dll check demo
+          dotnet src/Hosts/Automate.NET.Cli/bin/Release/net8.0/automate.dll check samples/repo-pulse
+      - run: dotnet test Automate.NET.sln --configuration Release --no-build --verbosity normal
+      - run: dotnet pack Automate.NET.sln --configuration Release --no-build --no-restore --output artifacts/packages

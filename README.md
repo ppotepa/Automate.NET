@@ -1,109 +1,112 @@
-# FluNET.Classic
+# Automate.NET
 
-FluNET.Classic is a typed, sentence-oriented scripting language and runtime for .NET. Its controlled natural-language surface is designed to stay readable while binding deterministically to typed CLR semantics.
+**Write typed automation scripts for .NET. Check the code and inspect its execution plan before you run it.**
 
-**Current development package version:** `0.2.0-alpha.2`
+Automate.NET uses short English sentences to work with files, JSON, HTTP, processes and collections. Each operation binds to a typed .NET implementation. You can write scripts in `.auto` files, embed the engine in a .NET application, or extend the language with C# modules.
 
-FluNET.Classic is pre-1.0 and evolves directly on `main`. The project has one language contract (`flunet.classic`), one compiler/runtime path, and no compatibility-mode or legacy parser branch. Package versions describe releases; they do not select different language contracts.
+```auto
+LIST FILES IN {demo} WITH "*.auto",
+THEN COUNT INTO [count].
+
+SAY "Found [count] scripts.".
+```
+
+This script prints `Found 5 scripts.` in the current checkout. The comma and `THEN` pass the list of files to `COUNT`. `INTO` names the result, and a period ends the statement.
 
 ## Quick start
 
-The repository requires the .NET 8 SDK.
+Install the .NET 8 SDK or a newer SDK with the .NET 8 runtime. From the repository root, install the `Automate.NET.Cli` global tool from source.
 
-Install the `fluc` tool from the current checkout:
+**Windows PowerShell**
 
 ```powershell
-# Windows PowerShell
 .\install.ps1
 ```
 
-```bash
-# macOS / Linux
-./install.sh
+**macOS and Linux**
+
+```sh
+bash ./install.sh
 ```
 
-The installer creates or updates the separate `FluNET.Classic.Cli` global tool and does not replace an existing `flunet` installation.
+Run the [demo project](demo/README.md) from the repository root.
 
-Run the demo project:
-
-```text
-fluc check demo
-fluc plan demo
-fluc run demo
+```sh
+automate check demo
+automate plan demo
+automate run demo
 ```
 
-Or work with a single script:
+- **check** validates syntax, types and overloads without executing the script.
+- **plan** shows the selected operations, bindings and required capabilities as JSON. When consuming the plan programmatically, check its `Success` field.
+- **run** executes the program. The demo reads a local file, processes JSON, and recovers from a missing optional file.
 
-```text
-fluc check script.flu
-fluc format script.flu
-fluc plan script.flu
-fluc explain script.flu
-fluc run script.flu
-```
+Use `automate --help` for the command list. To explore the installed vocabulary, try `automate verbs`, `automate verb GET` and `automate modules`.
 
-Useful introspection commands are also available:
+## Run a process
 
-```text
-fluc verbs
-fluc verb GET
-fluc qualifiers
-fluc modules
-fluc language
-```
+Save the following as `status.auto` in a Git repository.
 
-## Language at a glance
+```auto
+RUN {git} WITH "status", "--short" INTO [status].
+REQUIRE [status] IS OK.
 
-```flu
-GET TEXT FROM {input.txt} INTO [text],
-THEN TRANSFORM TO BINARY USING UTF8 INTO [bytes].
-
-CHECK IF [response] IS OK INTO [ok].
-
-IF [ok] IS true, THEN
-    SAY "ok".
+IF [status.StdOut] IS EMPTY, THEN
+    SAY "The working tree is clean.".
 ELSE
-    SAY "failed".
+    SAY [status.StdOut].
 END IF.
 ```
 
-`INTO` binds results. Canonical contextual roles are `WHAT`, `FROM`, `TO`, `USING`, `WITH`, `AS`, `IN`, `AT`, `FOR`, `UNTIL`, and `BY`. `, THEN` carries a typed pipeline result forward, and `.` terminates every complete statement. `THEN` is structural syntax, not a CLR sentence role.
-
-The `0.2.0-alpha.2` surface makes these distinctions explicit: `TO` is a target representation/state, `USING` is a method/strategy, `INTO` is result binding only, and cross-role aliases are accepted only when a sentence pattern deliberately exposes them.
-
-The authoritative grammar is implemented by `ClassicGrammar` in `src/Engine/FluNET.Classic.Syntax`; the complete human-oriented language guide is in [`docs/LANGUAGE.md`](docs/LANGUAGE.md).
-
-## Repository structure
-
-```text
-src/Engine    language contracts, syntax, binding, and runtime
-src/Modules   standard vocabulary, domain modules, providers, and bundles
-src/Tooling   module SDK and document/editor services
-src/Hosts     hosting, CLI, and language-server composition
-tests         behavioral, integration, and architecture tests
-demo          runnable FluNET programs
+```sh
+automate check status.auto
+automate run status.auto --deny-by-default --allow process.execute
 ```
 
-The dependency direction is intentionally one-way: Engine is independent of modules and hosts; Modules and Tooling build on Engine; Hosts compose the runnable applications.
+The process receives two separate arguments. The script checks its exit code before reading standard output. Review scripts and project manifests before running them. The CLI includes capabilities declared by the project in its allow list. A child process runs with the permissions of the current user.
 
-## Documentation
+## Projects and examples
 
-- [`docs/README.md`](docs/README.md) — documentation map and ownership rules.
-- [`docs/LANGUAGE.md`](docs/LANGUAGE.md) — language surface, roles, pipelines, conditions, definitions, and standard vocabulary.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — compiler/runtime architecture and repository boundaries.
-- [`docs/SDK.md`](docs/SDK.md) — module authoring, extension points, validation, and generated artifacts.
-- [`docs/TOOLING.md`](docs/TOOLING.md) — document services and the current language-server surface.
-- [`docs/examples/language-surface.flu`](docs/examples/language-surface.flu) — executable documentation fixture covering the core structural surface.
-- [`ROADMAP.md`](ROADMAP.md) — planned milestones and exit criteria.
-- [`CHANGELOG.md`](CHANGELOG.md) — completed user-visible changes by package version.
-- [`demo/README.md`](demo/README.md) — runnable examples.
+An [`automate.json` manifest](demo/automate.json) selects the entry script, shared sources and execution settings. Source files run in manifest order, followed by the entry file. Relative paths in scripts resolve against the working directory.
 
-## Development baseline
+| Example | What it demonstrates |
+| --- | --- |
+| [Text pipeline](demo/pipeline.auto) | Read, trim and uppercase lines |
+| [Records](demo/records.auto) | Define and use an immutable typed record |
+| [Native processes](demo/native-process.auto) | Capture output and check process results |
+| [Showcase](demo/showcase.auto) | Combine functions, JSON, parallel loops and failure handling |
+| [Repository dashboard](samples/repo-pulse/README.md) | Build HTML, Markdown and JSON reports across multiple source files |
 
-`Directory.Build.props` is the source of truth for the current package version. `ROADMAP.md` records intended work; `CHANGELOG.md` records work that has actually landed. Planned items should not be copied into the changelog, and completed changes should not remain described only in the roadmap.
+## Migrating from FluNET.Classic
 
-The first explicit documentation baseline was established on 2026-08-31 at `0.2.0-alpha.1`. `0.2.0-alpha.2` completes the language-surface-consistency milestone and makes the canonical role/alias/transform/diagnostic conventions executable contracts.
+This is a breaking rename on `main`. The current development package version is `0.2.0-alpha.2`.
 
-## License
+| Previous name | Automate.NET |
+| --- | --- |
+| `fluc` / `FluNET.Classic.Cli` | `automate` / `Automate.NET.Cli` |
+| `*.flu` / `flu.json` | `*.auto` / `automate.json` |
+| `FluNET.sln` / `FluNET.Classic.*` | `Automate.NET.sln` / `Automate.NET.*` |
+| `FluNetHost` / `ClassicEngine` | `AutomateHost` / `AutomateEngine` |
+| `AddFluNetClassic` / `FluNetOptions` | `AddAutomate` / `AutomateOptions` |
+| `FluRecord` / `FluRecordSchema` | `AutomateRecord` / `AutomateRecordSchema` |
+| `flunet.classic` / `flunet.module` | `automate.net` / `automate.module` |
+| `flunet-language-server` / `flunet` | `automate-language-server` / `automate` |
+| `FLU-` diagnostic prefix | `AUTO-` |
 
-MIT. See [`LICENSE`](LICENSE).
+Update `entry`, `sources`, script paths, editor settings and CI commands. Rebuild custom modules and regenerate their manifests because default implementation IDs depend on CLR type names. The installer leaves the previous CLI installed.
+
+## Develop and extend
+
+```sh
+dotnet build Automate.NET.sln -c Release
+dotnet test Automate.NET.sln -c Release
+```
+
+The [engine](src/Engine) parses and binds scripts to a shared language model. [Modules](src/Modules) supply the vocabulary. [Tooling](src/Tooling) reuses the compiler for editor services and SDK validation. [Hosts](src/Hosts) compose the CLI, language server and embeddable runtime.
+
+- [Language guide](docs/LANGUAGE.md) and [executable language examples](docs/examples/language-surface.auto)
+- [CLI and project files](docs/CLI.md) and [native process behavior](docs/SHELL-CONFORMANCE.md)
+- [Architecture](docs/ARCHITECTURE.md), [module SDK](docs/SDK.md) and [editor tooling](docs/TOOLING.md)
+- [Roadmap](ROADMAP.md), [changelog](CHANGELOG.md) and [release notes](docs/RELEASE-NOTES-0.2.md)
+
+Released under the [MIT license](LICENSE).

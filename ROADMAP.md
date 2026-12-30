@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap defines the active development direction for FluNET.Classic. It is intentionally version-oriented: planned work belongs here; completed user-visible work belongs in [`CHANGELOG.md`](CHANGELOG.md).
+This roadmap defines the active development direction for Automate.NET. It is intentionally version-oriented: planned work belongs here; completed user-visible work belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Baseline
 
@@ -8,12 +8,12 @@ This roadmap defines the active development direction for FluNET.Classic. It is 
 - **Current package version:** `0.2.0-alpha.2`
 - **Baseline date:** 2026-08-31
 - **Development branch:** `main`
-- **Language contract:** `flunet.classic`
+- **Language contract:** `automate.net`
 - **Runtime target:** .NET 8
 
 `0.2.0-alpha.1` is the first explicitly documented project baseline. It describes the package state from which the versioned roadmap started; it is not an attempt to reconstruct historical releases that were never published as GitHub Releases.
 
-FluNET.Classic currently has one language contract and one compiler/runtime path. Package versions follow semantic-versioning conventions, but while the project remains pre-1.0, language and SDK improvements may be breaking when that produces a cleaner long-term contract.
+Automate.NET currently has one language contract and one compiler/runtime path. Package versions follow semantic-versioning conventions, but while the project remains pre-1.0, language and SDK improvements may be breaking when that produces a cleaner long-term contract.
 
 ## Status legend
 
@@ -65,7 +65,7 @@ Goal: deepen the standard vocabulary without weakening the language model.
 - [x] Expand capability and execution-trait coverage for operations with external effects.
 - [x] Increase semantic tests around edge cases, invalid programs, overload ambiguity, and typed failure behavior.
 
-Exit criterion: the standard modules form a coherent reference implementation of how third-party FluNET modules should model domain semantics.
+Exit criterion: the standard modules form a coherent reference implementation of how third-party Automate.NET modules should model domain semantics.
 
 Completed on 2026-08-31. The standard reference vocabulary uses typed resource
 values, normal sentence overloads, stable projections, and executable planning
@@ -79,7 +79,7 @@ Goal: make the public authoring and tooling surfaces stable enough for external 
 - [x] Review the public SDK surface and remove implementation details that should not become compatibility obligations.
 - [x] Stabilize module dependency, discovery, validation, resolver/converter, predicate, and capability extension points.
 - [x] Stabilize generated module manifest/documentation schemas for the 0.2 line.
-- [x] Keep `ClassicDocumentService` as the single semantic source for editor integrations.
+- [x] Keep `AutomateDocumentService` as the single semantic source for editor integrations.
 - [x] Harden language-server protocol behavior and keep it a thin adapter over production document services.
 - [x] Make CLI introspection output sufficient for diagnosing module and language composition.
 - [x] Document supported extension patterns and anti-patterns with executable examples.
@@ -98,11 +98,11 @@ Goal: close correctness, documentation, packaging, and usability gaps before the
 - [x] Classify remaining breaking changes as either required for 0.2 or explicitly deferred to 0.3.
 - [x] Produce release notes from the accumulated `CHANGELOG.md` entries instead of reconstructing history at release time.
 
-Exit criterion: no known blocker remains for using FluNET.Classic as a coherent pre-1.0 language/runtime/SDK release.
+Exit criterion: no known blocker remains for using Automate.NET as a coherent pre-1.0 language/runtime/SDK release.
 
 ### Breaking-change classification
 
-Required before stable 0.2: the single `flunet.classic` contract, canonical role
+Required before stable 0.2: the single `automate.net` contract, canonical role
 and transformation semantics, deterministic stable IDs and diagnostics, the
 document-service/LSP boundary, and the intentional SDK/package surface. These
 are contract fixes and may still require breaking API changes while 0.2 remains
@@ -136,5 +136,5 @@ The 0.2 release is ready when all of the following are true:
 3. A roadmap checkbox is completed only after the implementation is on `main`.
 4. Every meaningful user-visible addition, behavior change, fix, or removal should be added under `Unreleased` in the changelog when it lands, then moved into the version section when that package version is established.
 5. Version numbers come from `Directory.Build.props`; documentation must not invent a second version source.
-6. Package/release versions and the single `flunet.classic` language-contract identity must not be conflated.
+6. Package/release versions and the single `automate.net` language-contract identity must not be conflated.
 7. Do not create separate progress documents for individual batches when the information belongs in this roadmap, the changelog, code comments, tests, or Git history.

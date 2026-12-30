@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><LangVersion>latest</LangVersion><RootNamespace>Automate.NET.Standard</RootNamespace><AssemblyName>Automate.NET.Standard</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Engine/Automate.NET.Core/Automate.NET.Core.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.Text/Automate.NET.Standard.Text.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.Files/Automate.NET.Standard.Files.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.DateTime/Automate.NET.Standard.DateTime.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.OS/Automate.NET.Standard.OS.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.Process/Automate.NET.Standard.Process.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.Json/Automate.NET.Standard.Json.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.Http/Automate.NET.Standard.Http.csproj" />
+    <ProjectReference Include="../Automate.NET.Standard.Collections/Automate.NET.Standard.Collections.csproj" />
+  </ItemGroup>
+</Project>

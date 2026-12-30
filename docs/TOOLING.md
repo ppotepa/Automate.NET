@@ -1,10 +1,10 @@
 # Tooling and language server
 
-`FluNET.Classic.Tooling` is the transport-neutral document layer for editors and developer tools. It reuses the production lexer, parser, binder, formatter, `LanguageSnapshot`, and `ExecutionPlanner`; tooling must not reimplement language semantics.
+`Automate.NET.Tooling` is the transport-neutral document layer for editors and developer tools. It reuses the production lexer, parser, binder, formatter, `LanguageSnapshot`, and `ExecutionPlanner`; tooling must not reimplement language semantics.
 
-## ClassicDocumentService
+## AutomateDocumentService
 
-`ClassicDocumentService` provides the semantic editor surface, including:
+`AutomateDocumentService` provides the semantic editor surface, including:
 
 - syntax and binding diagnostics with source spans and explicit severity,
 - canonical formatting,
@@ -24,7 +24,7 @@ HoverInfo? hover = documents.Hover(source, cursorPosition);
 ExecutionPlan plan = documents.Plan(source, knownVariableTypes);
 ```
 
-Tooling behavior remains downstream of the production compiler. Diagnostics, overload selection, capabilities, predicates, formatting, types, and execution planning must have the same meaning in an editor that they have in `fluc check`, `fluc format`, and `fluc plan`.
+Tooling behavior remains downstream of the production compiler. Diagnostics, overload selection, capabilities, predicates, formatting, types, and execution planning must have the same meaning in an editor that they have in `automate check`, `automate format`, and `automate plan`.
 
 ## Diagnostics
 
@@ -36,11 +36,11 @@ Tooling behavior remains downstream of the production compiler. Diagnostics, ove
 
 The CLI exposes the same compiled snapshot used by document services:
 
-    fluc verbs
-    fluc verb GET
-    fluc qualifiers
-    fluc modules
-    fluc language
+    automate verbs
+    automate verb GET
+    automate qualifiers
+    automate modules
+    automate language
 
 The text commands include stable identifiers and composition details. The verb
 command reports implementation types, qualifiers, capabilities, execution
@@ -54,7 +54,9 @@ This keeps CLI/compiler semantics and editor presentation aligned while still al
 
 ## Language-server host
 
-The repository contains `src/Hosts/FluNET.Classic.LanguageServer`; it is a thin JSON-RPC/LSP adapter over `ClassicDocumentService`, not a second language implementation.
+Start `automate-language-server` and use the language ID `automate` for `.auto` documents.
+
+The repository contains `src/Hosts/Automate.NET.LanguageServer`; it is a thin JSON-RPC/LSP adapter over `AutomateDocumentService`, not a second language implementation.
 
 The current server advertises and implements:
 
@@ -69,7 +71,7 @@ The current server advertises and implements:
 - rename,
 - signature help.
 
-Protocol-specific request/response translation belongs in the language-server host. Language reasoning belongs in `FluNET.Classic.Tooling` and the compiler layers below it.
+Protocol-specific request/response translation belongs in the language-server host. Language reasoning belongs in `Automate.NET.Tooling` and the compiler layers below it.
 
 ## Canonical surface rule
 
@@ -88,7 +90,7 @@ editor / IDE / protocol client
 LanguageServer (protocol adapter, when LSP is used)
             |
             v
-ClassicDocumentService
+AutomateDocumentService
             |
             v
 Syntax -> Binding -> LanguageSnapshot -> Planning

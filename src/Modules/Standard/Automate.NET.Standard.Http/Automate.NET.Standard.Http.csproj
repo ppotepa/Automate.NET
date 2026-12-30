@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><LangVersion>latest</LangVersion><RootNamespace>Automate.NET.Standard.Http</RootNamespace><AssemblyName>Automate.NET.Standard.Http</AssemblyName></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../../Engine/Automate.NET.Core/Automate.NET.Core.csproj" /></ItemGroup>
+</Project>

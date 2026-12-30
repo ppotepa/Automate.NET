@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Automate.NET.Tooling</RootNamespace>
+    <AssemblyName>Automate.NET.Tooling</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Engine/Automate.NET.Core/Automate.NET.Core.csproj" />
+    <ProjectReference Include="../../Engine/Automate.NET.Syntax/Automate.NET.Syntax.csproj" />
+    <ProjectReference Include="../../Engine/Automate.NET.Binding/Automate.NET.Binding.csproj" />
+    <ProjectReference Include="../../Engine/Automate.NET.Runtime/Automate.NET.Runtime.csproj" />
+  </ItemGroup>
+</Project>

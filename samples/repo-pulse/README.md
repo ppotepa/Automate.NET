@@ -1,7 +1,7 @@
 # repo-pulse
 
-A repository health dashboard written entirely in FluNET.Classic, using only the
-standard vocabulary that `fluc` composes (files, text, JSON, HTTP, process, OS,
+A repository health dashboard written entirely in Automate.NET, using only the
+standard vocabulary that `automate` composes (files, text, JSON, HTTP, process, OS,
 date/time, collections).
 
 It inspects the repository it runs in and writes three reports:
@@ -31,8 +31,8 @@ It inspects the repository it runs in and writes three reports:
 From the repository root:
 
 ```text
-fluc check samples/repo-pulse
-fluc run samples/repo-pulse
+automate check samples/repo-pulse
+automate run samples/repo-pulse
 ```
 
 Paths inside the script are relative to the current directory, so run it from the
@@ -46,5 +46,4 @@ faster or offline run, and `"failOnWarnings": true` to make findings fail the pr
 - `, THEN` pipelines, `FILTER ... WHERE ... MATCHES`, `GROUP ... BY`, `SORT ... USING
   DESCENDING`, `TAKE`/`SKIP` + `JOIN` to extract columns from tool output.
 - `TRY / ON FAILURE`, `REQUIRE`, `CHECK IF ... CONTAINS`, `FOR EACH ... PARALLEL 4`.
-- An append-only ledger file (`out/issues.txt`) as the accumulator for findings,
-  because bindings are immutable and the language has no list-building statement.
+- A list of findings built with `COLLECT` and `SET`, then filtered for failed checks.

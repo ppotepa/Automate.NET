@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Automate.NET.Runtime</RootNamespace>
+    <AssemblyName>Automate.NET.Runtime</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Automate.NET.Core/Automate.NET.Core.csproj" />
+    <ProjectReference Include="../Automate.NET.Syntax/Automate.NET.Syntax.csproj" />
+    <ProjectReference Include="../Automate.NET.Binding/Automate.NET.Binding.csproj" />
+  </ItemGroup>
+</Project>

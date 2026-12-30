@@ -21,17 +21,17 @@ csharp_preserve_single_line_blocks = false
 # IDE0003: Remove qualification
 dotnet_diagnostic.IDE0003.severity = none
 
-# Naming Conventions - Enforce FluNET (all caps NET)
-# Namespaces must start with FluNET
-dotnet_naming_rule.namespace_must_start_with_flunet.severity = error
-dotnet_naming_rule.namespace_must_start_with_flunet.symbols = namespace_symbols
-dotnet_naming_rule.namespace_must_start_with_flunet.style = flunet_namespace_style
+# Naming Conventions - Enforce Automate.NET (all caps NET)
+# Namespaces must start with Automate.NET
+dotnet_naming_rule.namespace_must_start_with_automate.severity = error
+dotnet_naming_rule.namespace_must_start_with_automate.symbols = namespace_symbols
+dotnet_naming_rule.namespace_must_start_with_automate.style = automate_namespace_style
 
 dotnet_naming_symbols.namespace_symbols.applicable_kinds = namespace
 dotnet_naming_symbols.namespace_symbols.applicable_accessibilities = *
 
-dotnet_naming_style.flunet_namespace_style.required_prefix = FluNET
-dotnet_naming_style.flunet_namespace_style.capitalization = pascal_case
+dotnet_naming_style.automate_namespace_style.required_prefix = Automate
+dotnet_naming_style.automate_namespace_style.capitalization = pascal_case
 
-# Assembly name must contain FluNET (checked at build)
-# Project name must contain FluNET (checked at build)
+# Assembly name must contain Automate.NET (checked at build)
+# Project name must contain Automate.NET (checked at build)

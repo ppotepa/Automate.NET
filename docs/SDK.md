@@ -1,6 +1,6 @@
-# FluNET.Classic SDK and module authoring
+# Automate.NET SDK and module authoring
 
-`FluNET.Classic.SDK` is the public authoring surface for FluNET module developers. Extensions should remain ordinary typed .NET code: CLR types describe data shape, semantic roles describe sentence meaning, constructor parameters describe sentence binding, and the language compiler turns that metadata into an immutable `LanguageSnapshot`.
+`Automate.NET.SDK` is the public authoring surface for Automate.NET module developers. Extensions should remain ordinary typed .NET code: CLR types describe data shape, semantic roles describe sentence meaning, constructor parameters describe sentence binding, and the language compiler turns that metadata into an immutable `LanguageSnapshot`.
 
 The default design rule is simple: extend the typed language model before extending parser syntax.
 
@@ -188,10 +188,10 @@ Create an `ILanguageModule`/`LanguageModule` and expose the assembly. Modules ca
 
 ## Module validation
 
-Use `FluNetModuleTestHarness` to validate a module against the same compiler pipeline used by production hosts:
+Use `AutomateModuleTestHarness` to validate a module against the same compiler pipeline used by production hosts:
 
 ```csharp
-var result = FluNetModuleTestHarness.Validate(new MyModule(), options =>
+var result = AutomateModuleTestHarness.Validate(new MyModule(), options =>
 {
     options.Dependencies.Add(new RequiredModule());
     options.Examples.Add("GET THING FROM {source} INTO [thing].");
@@ -240,9 +240,9 @@ The CLI can run with deny-by-default capability selection and explicit `--allow`
 
 ## SDK compatibility rule
 
-`FluNET.Classic.SDK` is the intended module-authoring boundary. Do not require module authors to depend on CLI, language-server, or host implementation projects. During the pre-1.0 `0.2.x` line the SDK may still be refined, but each change should move the public surface toward a smaller and more intentional long-term contract.
+`Automate.NET.SDK` is the intended module-authoring boundary. Do not require module authors to depend on CLI, language-server, or host implementation projects. During the pre-1.0 `0.2.x` line the SDK may still be refined, but each change should move the public surface toward a smaller and more intentional long-term contract.
 
-The supported public signature surface is the `FluNET.Classic.SDK` namespace plus
+The supported public signature surface is the `Automate.NET.SDK` namespace plus
 the language contracts and extension registries it consumes from Core/Binding.
 Syntax and Runtime implementation types are intentionally absent from exported SDK
 signatures; the repository tests enforce this boundary.

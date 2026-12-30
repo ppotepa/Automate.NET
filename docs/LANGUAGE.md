@@ -1,8 +1,8 @@
 # Language
 
-FluNET.Classic has one active language contract, `flunet.classic`. Package version `0.2.0-alpha.2` identifies the current development package; it does not select a separate grammar version.
+Automate.NET has one active language contract, `automate.net`. Package version `0.2.0-alpha.2` identifies the current development package; it does not select a separate grammar version.
 
-The structural grammar is implemented by `src/Engine/FluNET.Classic.Syntax/ClassicGrammar.cs`. The vocabulary layered onto that structure is compiled from CLR metadata into `LanguageSnapshot`.
+The structural grammar is implemented by `src/Engine/Automate.NET.Syntax/AutomateGrammar.cs`. The vocabulary layered onto that structure is compiled from CLR metadata into `LanguageSnapshot`.
 
 A normal sentence follows the general shape:
 
@@ -50,7 +50,7 @@ FORMAT [data] AS JSON INTO [text].
 
 `CHECK IF` and `FILTER ... WHERE` do not carry a legacy `AS [variable]` result-binding form. Use `INTO` consistently.
 
-A name bound with `INTO` keeps its type for the rest of its scope. Binding the same name again with `INTO` is an error (`FLU-BIND-131`); replacing the value is explicit and goes through `SET` (see [Calculation and variables](#calculation-and-variables)).
+A name bound with `INTO` keeps its type for the rest of its scope. Binding the same name again with `INTO` is an error (`AUTO-BIND-131`); replacing the value is explicit and goes through `SET` (see [Calculation and variables](#calculation-and-variables)).
 
 ## Text, interpolation and literal brackets
 
@@ -62,7 +62,7 @@ SAY "- [ ] open item".
 SAY "- \[x\] done item".
 ```
 
-A bracketed word inside text that names no defined variable is reported as `FLU-BIND-135` at the bracket, with a reminder of the escape. When a statement fails to bind, its `INTO` results are marked as failed: a later statement that cannot use such a value does not repeat the error, while its own unrelated errors, such as an unknown verb, are still reported. The formatter writes escaped brackets back as `\[`.
+A bracketed word inside text that names no defined variable is reported as `AUTO-BIND-135` at the bracket, with a reminder of the escape. When a statement fails to bind, its `INTO` results are marked as failed: a later statement that cannot use such a value does not repeat the error, while its own unrelated errors, such as an unknown verb, are still reported. The formatter writes escaped brackets back as `\[`.
 
 Resource references in braces interpolate too: `{[dir]/report.txt}` builds the path when the statement runs, and its literal part (`/report.txt`) still guides overload selection, so a reference with a file extension prefers a file overload. Brackets around a name in braces follow the same rule as in text, so a literal one, as in a query string, is escaped: `{https://example.com/items?page\[size\]=10}`. Other backslashes in braces stay as written.
 
@@ -84,7 +84,7 @@ END IF.
 - Whole numbers stay whole: `int` with `int` gives `int`, anything with `long` gives `long`. `/` always gives an exact `NUMBER` (`7 / 2` is `3.5`). Any decimal operand gives `NUMBER`, including a literal written with a decimal point (`3 * 1.0`).
 - `+` with text on either side joins text (`"n=" + 5` is `"n=5"`). `+` with a list on the left appends an item or a list of the same element type.
 - Dates and durations: date `-` date gives a duration; date `+`/`-` duration gives a date; durations add and subtract. A `DATE` without a time of day (from `PARSE DATE`) moves only by whole days.
-- Runtime failures: `FLU-RUN-050` for an empty (null) or text operand, `FLU-RUN-051` for division by zero, `FLU-RUN-052` for overflow. Incompatible operand types are rejected while binding.
+- Runtime failures: `AUTO-RUN-050` for an empty (null) or text operand, `AUTO-RUN-051` for division by zero, `AUTO-RUN-052` for overflow. Incompatible operand types are rejected while binding.
 
 `SET` replaces the value of an existing variable. It is the only mutation in the language and keeps the variable's type:
 
@@ -95,7 +95,7 @@ FOR EACH [order] IN [orders], DO
 END FOR.
 ```
 
-`SET` writes to the scope that defined the variable, so a loop or branch can update a total declared before it. It reports `FLU-BIND-245` for an undefined variable, `FLU-BIND-246` for a loop variable, `FLU-BIND-248` for a value that does not convert to the variable's type, and `FLU-BIND-247` when a `PARALLEL` loop body would change a variable declared outside it (collect the values instead).
+`SET` writes to the scope that defined the variable, so a loop or branch can update a total declared before it. It reports `AUTO-BIND-245` for an undefined variable, `AUTO-BIND-246` for a loop variable, `AUTO-BIND-248` for a value that does not convert to the variable's type, and `AUTO-BIND-247` when a `PARALLEL` loop body would change a variable declared outside it (collect the values instead).
 
 ## Building lists
 
@@ -118,7 +118,7 @@ FOR EACH [file] IN [files], PARALLEL 4, COLLECT INTO [sizes], DO
 END FOR.
 ```
 
-`YIELD` belongs to the nearest collecting loop, so an inner loop without `COLLECT INTO` yields into the outer one. `YIELD` outside a collecting loop is `FLU-BIND-243`; a collecting loop without any `YIELD` is warned about with `FLU-BIND-244`.
+`YIELD` belongs to the nearest collecting loop, so an inner loop without `COLLECT INTO` yields into the outer one. `YIELD` outside a collecting loop is `AUTO-BIND-243`; a collecting loop without any `YIELD` is warned about with `AUTO-BIND-244`.
 
 ## Transformation semantics
 
@@ -198,7 +198,7 @@ FOR EACH [user] IN [users], PARALLEL 4, DO
 END FOR.
 ```
 
-Parallel iterations use isolated local binding scopes rather than sharing mutable local state. A parallel body may `SET` its own local variables but not variables declared outside the loop (`FLU-BIND-247`); use `COLLECT INTO` and `YIELD` to bring results out.
+Parallel iterations use isolated local binding scopes rather than sharing mutable local state. A parallel body may `SET` its own local variables but not variables declared outside the loop (`AUTO-BIND-247`); use `COLLECT INTO` and `YIELD` to bring results out.
 
 ### Item expressions and `IT`
 
@@ -222,8 +222,8 @@ MIN [days] BY Commits INTO [quietest].
 MAX [numbers] INTO [top].
 ```
 
-- `SUM` of whole numbers is a `long`; otherwise `SUM` and `AVERAGE` give `NUMBER`. They require numeric values (`FLU-BIND-167`).
-- `MIN` and `MAX` return the smallest or largest selected value, not the element that holds it. They require comparable values (`FLU-BIND-168`).
+- `SUM` of whole numbers is a `long`; otherwise `SUM` and `AVERAGE` give `NUMBER`. They require numeric values (`AUTO-BIND-167`).
+- `MIN` and `MAX` return the smallest or largest selected value, not the element that holds it. They require comparable values (`AUTO-BIND-168`).
 - On an empty list `SUM` and `AVERAGE` give `0`, and `MIN` and `MAX` give the default value of the selected type.
 
 ## Failure handling
@@ -270,7 +270,7 @@ DEFINE FUNCTION OLDER, FOR [user] AS USER, RETURNING USER, DO
 END FUNCTION.
 ```
 
-A misspelled field is `FLU-BIND-235` with a suggestion, and passing one record type where another is declared is `FLU-BIND-236`.
+A misspelled field is `AUTO-BIND-235` with a suggestion, and passing one record type where another is declared is `AUTO-BIND-236`.
 
 ## Typed values from text
 
@@ -284,11 +284,11 @@ CALCULATE "DESCENDING" INTO [order].
 SORT [files] BY Name USING [order] INTO [sorted].
 ```
 
-Text that does not convert fails with `FLU-RUN-032`, naming the value and the expected type (sensitive values are masked). When the same text could select two overloads equally well, a sentence without a qualifier takes the one overload that needs none (`DELETE AT [path]` deletes a file, `DELETE DIRECTORY AT [path]` a directory). If that does not decide, for example between a file and an environment variable, binding reports `FLU-BIND-011` and lists the qualifiers that choose one, such as `SAVE TEXT ...` or `SAVE ENV ...`. Typed definition parameters and record fields convert text the same way, so a small function such as `DEFINE FUNCTION ASNUMBER, WHAT [value] AS NUMBER, RETURNING NUMBER` turns text into a number.
+Text that does not convert fails with `AUTO-RUN-032`, naming the value and the expected type (sensitive values are masked). When the same text could select two overloads equally well, a sentence without a qualifier takes the one overload that needs none (`DELETE AT [path]` deletes a file, `DELETE DIRECTORY AT [path]` a directory). If that does not decide, for example between a file and an environment variable, binding reports `AUTO-BIND-011` and lists the qualifiers that choose one, such as `SAVE TEXT ...` or `SAVE ENV ...`. Typed definition parameters and record fields convert text the same way, so a small function such as `DEFINE FUNCTION ASNUMBER, WHAT [value] AS NUMBER, RETURNING NUMBER` turns text into a number.
 
 ## Diagnostics and locations
 
-Parse and binding diagnostics carry the source span of the token or expression they report. A runtime failure carries the span of the innermost statement or stage that failed; when `TRY ... ON FAILURE` handles a failure, its location is discarded. `fluc` prints diagnostics as `file(line,column): CODE: message`; projects map locations back to the right source file (see [`CLI.md`](CLI.md)).
+Parse and binding diagnostics carry the source span of the token or expression they report. A runtime failure carries the span of the innermost statement or stage that failed; when `TRY ... ON FAILURE` handles a failure, its location is discarded. `automate` prints diagnostics as `file(line,column): CODE: message`; projects map locations back to the right source file (see [`CLI.md`](CLI.md)).
 
 ## Variadic values
 
@@ -350,7 +350,7 @@ HTTP endpoint-oriented operations use the typed `HttpEndpoint` resource value ra
 
 ## Executable documentation
 
-[`examples/language-surface.flu`](examples/language-surface.flu) is a maintained executable fixture. The test project copies it into the test output and runs it through the production engine so the documented structural surface does not silently drift away from the parser/binder/runtime contract.
+[`examples/language-surface.auto`](examples/language-surface.auto) is a maintained executable fixture. The test project copies it into the test output and runs it through the production engine so the documented structural surface does not silently drift away from the parser/binder/runtime contract.
 
 ## Extension boundary
 

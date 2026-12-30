@@ -1,17 +1,18 @@
 # Documentation
 
-This directory contains maintained technical documentation for FluNET.Classic. Each document has one primary responsibility so the same contract is not manually described in several places.
+This directory contains maintained technical documentation for Automate.NET. Each document has one primary responsibility so the same contract is not manually described in several places.
 
 ## Documentation map
 
 | Document | Owns |
 | --- | --- |
 | [`LANGUAGE.md`](LANGUAGE.md) | Human-oriented language surface: sentence shape, canonical roles, pipelines, conditions, definitions, predicates, and standard vocabulary. |
+| [`CLI.md`](CLI.md) | The `automate` command, `.auto` scripts, `automate.json` projects and diagnostics. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Compiler/runtime architecture, dependency direction, binding/execution flow, and repository boundaries. |
 | [`SDK.md`](SDK.md) | Module/extension authoring, canonical semantic roles, resolvers/converters/predicates, validation, and generated module artifacts. |
 | [`TOOLING.md`](TOOLING.md) | Production document services, diagnostics, formatter behavior, and the language-server adapter built on them. |
 | [`SHELL-CONFORMANCE.md`](SHELL-CONFORMANCE.md) | Native-process capabilities, safety rules, and conformance fixture. |
-| [`examples/language-surface.flu`](examples/language-surface.flu) | Executable documentation fixture for the maintained structural language surface. |
+| [`examples/language-surface.auto`](examples/language-surface.auto) | Executable documentation fixture for the maintained structural language surface. |
 | [`../ROADMAP.md`](../ROADMAP.md) | Planned development milestones and completion criteria. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Completed user-visible changes by package version. |
 | [`RELEASE-NOTES-0.2.md`](RELEASE-NOTES-0.2.md) | Prepared 0.2 release notes generated from the changelog’s current Unreleased entries. |
@@ -22,11 +23,11 @@ This directory contains maintained technical documentation for FluNET.Classic. E
 
 Documentation explains the product, but executable language behavior remains defined by the production implementation and tests:
 
-- `src/Engine/FluNET.Classic.Core/LanguageRoleNames.cs` owns the canonical contextual role catalog.
-- `src/Engine/FluNET.Classic.Core/LanguageSurfaceValidation.cs` owns compiler-level role/structural/transformation invariants.
-- `src/Engine/FluNET.Classic.Syntax/ClassicGrammar.cs` owns the structural grammar.
+- `src/Engine/Automate.NET.Core/LanguageRoleNames.cs` owns the canonical contextual role catalog.
+- `src/Engine/Automate.NET.Core/LanguageSurfaceValidation.cs` owns compiler-level role/structural/transformation invariants.
+- `src/Engine/Automate.NET.Syntax/AutomateGrammar.cs` owns the structural grammar.
 - `LanguageSnapshot` owns the compiled vocabulary, roles, qualifiers, capabilities, predicates/operators/intrinsics, and sentence patterns for a host composition.
-- `ClassicFormatter` owns canonical source rendering; round-trip/idempotence tests keep it aligned with production parsing.
+- `AutomateFormatter` owns canonical source rendering; round-trip/idempotence tests keep it aligned with production parsing.
 - `Directory.Build.props` owns the package version.
 
 If documentation and executable behavior disagree, fix the documentation or the implementation deliberately; do not create a second compatibility description to explain the mismatch.
