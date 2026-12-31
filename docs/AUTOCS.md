@@ -163,4 +163,4 @@ MSBuild writes the project source list under the intermediate output path and la
 
 A `#line` directive maps compiler errors to the original file and line. Column positions on an expanded line can differ. The translator reports malformed bindings as `AUTOCS001` and I/O errors as `AUTOCS002`. It never executes a command while translating a binding.
 
-The compiler can also be inspected separately with `dotnet Automate.NET.Compiler.dll input.autocs output.g.cs`. The standard CLI, formatter and language server still target `.auto`. The preview does not claim complete C# compatibility. The [benchmarks](../benchmarks/README.md) test both shortcuts and ordinary C# programs.
+The compiler can also be inspected separately with `dotnet Automate.NET.Compiler.dll input.autocs output.g.cs`. The standard CLI, formatter and language server still target `.auto`. The [compatibility check](../benchmarks/README.md#checking-c-compatibility) verifies preservation of tracked C# sources in two symbol configurations. It covers this repository's examples and code, without claiming complete C# compatibility.

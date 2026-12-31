@@ -195,11 +195,31 @@ Testing exposed two runtime issues. A descendant holding a pipe could delay canc
 
 ### Cycle 17 — measure adoption in projects that already use C#
 
-- [ ] 49. Verify unchanged C# translation across tracked application, test and sample sources with Debug and Release symbols. Force the lexical path even in files without bindings.
-- [ ] 50. Add direct calls to the hosting library as an alternative to the C# wrappers in the nine-task project. Check output in real projects.
-- [ ] 51. Measure how the result changes with the number of tasks, one-time wrapper costs and an existing project. Keep modeled subsets separate from executed programs.
+- [x] 49. Verify unchanged C# translation across tracked application, test and sample sources with Debug and Release symbols. Force the lexical path even in files without bindings.
+- [x] 50. Add direct calls to the hosting library as an alternative to the C# wrappers in the nine-task project. Check output in real projects.
+- [x] 51. Measure how the result changes with the number of tasks, one-time wrapper costs and an existing project. Keep modeled subsets separate from executed programs.
 
 Expect direct calls to be cheaper than wrappers for one short task. In a project where both the wrappers and package references are already present, predict less than 10% savings from the bindings alone. Use all 511 nonempty subsets of the original nine tasks for the source-size model, with the same task order and two tokenizers. Compile the full projects and compare their output before interpreting any source estimates. Leave the grammar unchanged.
+
+The translator preserved all 201 ordinary C# files in both configurations on Windows and Linux. The four original Hosting choices produced the same output as the BCL and binding projects. Direct calls beat the two-wrapper layout on eight of nine individual tasks. For all nine together, Git with a wrapper and .NET with direct calls cost 702 tokens versus 624 with bindings. With setup already present, the original task blocks cost 557 versus 529, a 5.03% saving.
+
+### Cycle 18 — challenge the C# baseline
+
+- [x] 52. Reproduce the reviewer's shorter C# project with inline awaits. Keep all process invocations in their original order and check both output streams.
+- [x] 53. Let extended C# use the same local functions and inline calls where useful. Check a mixed program with the default package.
+- [x] 54. Report sensitivity to coding style alongside the original comparison, preserving all previous task IDs and source counts.
+
+This is a follow-up to the project model, prompted by a reviewer's working C# example. The comparison is exploratory. Measuring hand-optimized programs on the same nine tasks does not constitute a holdout.
+
+With the same 20 commands in the same order, inline C# equaled the original binding project's 624 tokens. A mixed program used 601, saving 3.69%. The cross-check gave 600 versus 577, saving 3.83%. For the exact hand-edited task blocks alone, the difference was 485 versus 479 on `o200k_base`. Keep the library as the common API. There is no evidence here to promote another compiler option.
+
+### Next cycle — test a fresh assignment
+
+- [ ] 55. Freeze three previously unseen automation briefs, expected files and failure cases before assigning authors. Include a task where the BCL already provides a short solution.
+- [ ] 56. Rotate authors between standalone C#, C# with libraries and the default package. Allow inline calls and existing helpers in both library arms. Record the first submission, repairs and test results for each task.
+- [ ] 57. Repeat the fixed 100, compare reports by task ID and report the new tasks separately. Record the cost of instructions, tool calls and repairs when usage data is available. Label source-only comparisons explicitly.
+
+Start with the [reproduction commands](benchmarks/README.md#comparing-revisions). The primary question is whether a small source saving persists on unfamiliar projects once the cost of teaching and correcting the syntax is included.
 
 ## Status legend
 

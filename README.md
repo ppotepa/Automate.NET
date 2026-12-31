@@ -171,7 +171,14 @@ The [fixed 100-task comparison](benchmarks/README.md#comparing-revisions) checks
 | Default project, using ordinary C# where a feature is unavailable | 0.00% | 11 / 85 / 4 |
 | Standalone compiler with the experimental options | 2.94% | 69 / 23 / 8 |
 
-These are source counts, excluding setup. In a separate [project with nine process tasks](benchmarks/README.md#measuring-a-complete-project), the default extension saved **11.24%** over C# with helpers. That comparison counts the project file and shared code once. The result includes eliminating two wrapper functions. None of these measurements represents the entire cost of an agent session.
+These counts exclude setup. A [separate project with nine process tasks](benchmarks/README.md#measuring-a-complete-project) counts the project file and shared code once. The choice of C# baseline matters.
+
+| Nine tasks in one project | C# with Hosting | Default `.autocs` | Savings |
+|---|---:|---:|---:|
+| Original examples with two C# wrappers | 703 | 624 | 11.24% |
+| [Inline C#](benchmarks/projects/inline.cs) and [a mix of C# and bindings](benchmarks/projects/mixed.autocs) | 624 | 601 | 3.69% |
+
+Using `await` directly in C# expressions matched the original extension's token count. The mixed program kept inline C# and used bindings where they helped. These are source tokens for one project. They exclude instructions, tools and repairs during an agent session.
 
 The full suite also includes [four tasks that inspect exit codes](benchmarks/README.md#commands-with-nonzero-exits). Across all 104 tasks the helper library saved a median 13.87% over standalone C#. The default grammar saved an additional 0.00% at the median and the experimental options saved 2.67% over the helper baseline.
 

@@ -1,35 +1,73 @@
 """Compare the nine original process tasks as one program per implementation."""
 
 import argparse
+import itertools
 import json
 import os
+import re
+import statistics
 import subprocess
 import tempfile
 import textwrap
 import xml.etree.ElementTree as ET
+from functools import cache
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
 import tiktoken
 
-from run import ENCODINGS, HERE, REPO, VARIANTS, read
+from run import ENCODINGS, HERE, REPO, read
+
+TOOLS = ("Git", "Dotnet")
+WRAPPERS = {"library": TOOLS, "direct": (), "git_wrapper": ("Git",), "dotnet_wrapper": ("Dotnet",)}
+ALTERNATIVES = {"inline": "inline.cs", "mixed": "mixed.autocs"}
+VARIANTS = ("standalone", *WRAPPERS, "compact", *ALTERNATIVES)
+XML = "using System.Xml.Linq;"
 
 
-def program(variant, cases):
-    imports = "using System.Xml.Linq;"
-    if variant == "library":
-        imports += "\nusing static Automate.NET.Hosting.AutomateProcess;"
-    blocks = [imports]
-    for case in cases:
-        path = case if variant == "compact" else case.with_suffix(".cs")
-        body = read(path).removeprefix("using System.Xml.Linq;").lstrip()
-        blocks.append("{\n" + textwrap.indent(body, "    ") + "\n}")
-    if variant != "compact":
-        # These fixtures use simple arguments separated by a single space.
+@cache
+def task_block(case, variant):
+    source = read(case if variant == "compact" else case.with_suffix(".cs"))
+    body = source.removeprefix(XML).lstrip()
+    if variant in WRAPPERS:
+        # Only the simple space-separated literal arguments in these nine tasks.
+        def direct(match):
+            tool, literal = match.groups()
+            if tool in WRAPPERS[variant]:
+                return match.group()
+            args = [tool.lower(), *literal.split(" ")]
+            return "await CaptureAsync(" + ", ".join(json.dumps(arg) for arg in args) + ")"
+
+        calls = r'await (Git|Dotnet)\("([^"\\]+)"\)'
+        body, replaced = re.subn(calls, direct, body)
+        if not replaced or replaced != sum(source.count(f"await {tool}(") for tool in TOOLS):
+            raise ValueError(f"Unexpected process call syntax in {case}")
+    return source.startswith(XML), "{\n" + textwrap.indent(body, "    ") + "\n}"
+
+
+def program(variant, cases, existing=False):
+    if variant in ALTERNATIVES:
+        # The hand-edited examples are full programs, outside the subset model.
+        source = read(HERE / "projects" / ALTERNATIVES[variant]) + "\n"
+        if existing:
+            return source[source.index("{\n"):source.rindex("\n}\n") + 3]
+        return source
+    tasks = [task_block(case, variant) for case in cases]
+    blocks = [body for _, body in tasks]
+    if existing:
+        return "\n\n".join(blocks) + "\n"
+    imports = [XML] if any(xml for xml, _ in tasks) else []
+    if variant in WRAPPERS:
+        imports.append("using static Automate.NET.Hosting.AutomateProcess;")
+    if imports:
+        blocks.insert(0, "\n".join(imports))
+    wrappers = TOOLS if variant == "standalone" else WRAPPERS.get(variant, ())
+    used = [name for name in wrappers if any(f"await {name}(" in block for block in blocks)]
+    if used:
         call = 'Capture("{tool}", args)' if variant == "standalone" else 'CaptureAsync("{tool}", args.Split(\' \'))'
         blocks.append("\n".join(
             f"static Task<string> {name}(string args) => {call.format(tool=name.lower())};"
-            for name in ("Git", "Dotnet")
+            for name in used
         ))
     if variant == "standalone":
         blocks.append(read(HERE / "capture.cs"))
@@ -37,7 +75,9 @@ def program(variant, cases):
 
 
 def project(variant, version):
-    package = {"library": "Automate.NET.Hosting", "compact": "Automate.NET.Build"}.get(variant)
+    package = "Automate.NET.Hosting" if variant != "standalone" else None
+    if variant in ("compact", "mixed"):
+        package = "Automate.NET.Build"
     reference = f"""  <ItemGroup>
     <PackageReference Include="{package}" Version="{version}" />
   </ItemGroup>
@@ -52,10 +92,35 @@ def project(variant, version):
 """
 
 
+def model(cases, count, xml_costs):
+    """Estimate source sizes for subsets. Only full projects were compiled."""
+    data = []
+    for size in range(1, len(cases) + 1):
+        samples = []
+        for selected in itertools.combinations(cases, size):
+            costs = {v: count(program(v, selected)) + xml_costs[v] for v in (*WRAPPERS, "compact")}
+            existing = {v: count(program(v, selected, existing=True)) for v in ("library", "compact")}
+            samples.append({
+                "tasks": [path.stem for path in selected],
+                "new": costs, "existing": existing,
+                "new_savings": 100 * (1 - costs["compact"] / min(costs[v] for v in WRAPPERS)),
+                "existing_savings": 100 * (1 - existing["compact"] / existing["library"]),
+            })
+        data.append({
+            "size": size,
+            "count": len(samples),
+            "direct_beats_wrappers": sum(s["new"]["direct"] < s["new"]["library"] for s in samples),
+            "new_median": round(statistics.median(s["new_savings"] for s in samples), 2),
+            "existing_median": round(statistics.median(s["existing_savings"] for s in samples), 2),
+            "samples": samples,
+        })
+    return data
+
+
 def build(work, variant, version, cases):
     folder = work / variant
     folder.mkdir()
-    source = folder / ("Program.autocs" if variant == "compact" else "Program.cs")
+    source = folder / ("Program.autocs" if variant in ("compact", "mixed") else "Program.cs")
     csproj = folder / "Report.csproj"
     source.write_text(program(variant, cases), encoding="utf-8", newline="\n")
     csproj.write_text(project(variant, version), encoding="utf-8", newline="\n")
@@ -115,7 +180,7 @@ def main():
             raise SystemExit(f"Program output differs from standalone for {name}.")
         expected = actual
 
-    results = {}
+    results, estimates = {}, {}
     print(f"{'Encoding':14} {'Variant':12} {'Source':>7} {'Project':>8} {'Total':>7}")
     for encoding in ENCODINGS:
         tokenizer = tiktoken.get_encoding(encoding)
@@ -123,8 +188,21 @@ def main():
         for name, (source, csproj, _) in projects.items():
             code, xml = (len(tokenizer.encode_ordinary(path.read_text(encoding="utf-8"))) for path in (source, csproj))
             rows[name] = {"source": code, "project": xml, "total": code + xml}
+            if name in ALTERNATIVES:
+                rows[name]["blocks"] = len(tokenizer.encode_ordinary(program(name, cases, existing=True)))
             print(f"{encoding:14} {name:12} {code:7} {xml:8} {code + xml:7}")
-    data = {"workspace": work.name, "version": version, "cases": [p.stem for p in cases], "tokens": results}
+        estimates[encoding] = model(cases, lambda s: len(tokenizer.encode_ordinary(s)),
+                                    {k: v["project"] for k, v in rows.items()})
+    print("Measured savings for the hand-edited mixed project vs inline C#")
+    for encoding, rows in results.items():
+        savings = 100 * (1 - rows["mixed"]["total"] / rows["inline"]["total"])
+        print(f"{encoding}: {savings:+.2f}%")
+    print("Modeled subsets of the original examples only, excluding inline and mixed")
+    print("Median savings vs C# with Hosting by subset size (new project / existing helpers)")
+    for encoding, groups in estimates.items():
+        print(encoding, ", ".join(f"{g['size']}: {g['new_median']:+.2f}% / {g['existing_median']:+.2f}%" for g in groups))
+    data = {"workspace": work.name, "version": version, "cases": [p.stem for p in cases],
+            "tokens": results, "modeled_subsets": estimates}
     report.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {len(cases)} tasks in {len(projects)} projects. Report: {report}")
 

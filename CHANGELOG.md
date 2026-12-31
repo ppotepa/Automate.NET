@@ -8,6 +8,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- A check for unchanged translation of ordinary C# sources with Debug and Release symbols. The packaged project benchmark now compares direct API calls, shared wrappers and the cost of adding tasks to an existing project.
 - `AutomateProcess.RunAsync` for inspecting nonzero exit codes and both untrimmed output streams from C# or compiled `.autocs`. Four offline Git examples exercise the API.
 - A fixed 100-task benchmark selection and a comparison tool that separates changed code and inputs from changes in the set of tasks.
 - Separate reports for default and opt-in syntax, shared helper costs and nine real process tasks bundled into one project per implementation.

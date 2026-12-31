@@ -27,6 +27,18 @@ the artifacts directory after every successful run. Read results from the
 current successful run only. Add `--group json --group http` to run a
 subset and write to `benchmarks/filtered/` without replacing the full report.
 
+## Checking C# compatibility
+
+After the Release build, run
+`python -B benchmarks/compatibility.py --artifacts-path "$ARTIFACTS"`.
+This copies tracked C# files under `src/`, `tests/` and `samples/` into a
+temporary project as `.autocs`. A final `// :=` comment forces the translator
+to scan the text. The check runs the same batch entry point as MSBuild with
+Debug and Release symbols. It verifies the generated `#line` directive and
+compares the remaining bytes, including line endings, apart from a UTF-8 BOM.
+This tests preservation of ordinary C# in this corpus. The separate solution
+build and local package tests exercise compilation.
+
 ## Comparing revisions
 
 Use the same build configuration and a clean checkout at each revision.
@@ -161,22 +173,58 @@ author. These tasks illustrate the effect of implementation choices.
 ## Measuring a complete project
 
 After packing the solution, run `python -B benchmarks/project_compare.py --feed "$FEED" --artifacts-path "$ARTIFACTS"`.
-The script combines the nine original process tasks into a single program
-per implementation. Each task occupies its own block. The C# implementations
-share Git and .NET wrappers and the BCL program includes process handling
-once. These wrappers support the simple literal arguments used in this group.
-The third program uses the default build package without experiments.
-All three projects must build from the local feed and give identical output.
-The projects and their `project-compare/report.json` remain under the supplied
+The script combines nine process tasks into a single program per
+implementation. Each task occupies its own block. The BCL program includes
+process handling once. The other projects use Hosting or the default Build
+package from the local feed. All eight projects must compile, exit
+successfully and emit identical stdout and stderr. The unit tests also
+compare the 20 literal command calls in source order. The wrappers assume
+simple space-separated arguments and the .NET invocations use a single flag.
+The projects and `project-compare/report.json` remain under the supplied
 artifacts directory.
 
-| Encoding | BCL | C# with Hosting | Default .autocs | Saving vs Hosting |
-|---|---:|---:|---:|---:|
-| `o200k_base` | 774 | 703 | 624 | 11.24% |
-| `cl100k_base` | 746 | 680 | 601 | 11.62% |
+| Source plus project XML | `o200k_base` | `cl100k_base` |
+|---|---:|---:|
+| Standalone C# with BCL process handling | 774 | 746 |
+| C# with Git and .NET wrappers | 703 | 680 |
+| C# with direct calls to `CaptureAsync` | 778 | 755 |
+| C# with a Git wrapper and direct .NET calls | 702 | 679 |
+| C# with a .NET wrapper and direct Git calls | 779 | 756 |
+| Default bindings for every call | 624 | 601 |
+| [C# with inline awaits and shorter wrappers](projects/inline.cs) | 624 | 600 |
+| [Inline C# with selected bindings](projects/mixed.autocs) | 601 | 577 |
 
-These totals count the complete source and project XML. Each task in this
-particular group uses process bindings. Other workflows may benefit less.
+The original two-wrapper comparison gives 11.24% savings on `o200k_base`.
+Using the cheapest of the four original Hosting choices gives 11.11%.
+The last two rows are a follow-up after reviewing the first results.
+Both allow inline expressions. For instance, six Git calls can go directly
+into `string.Join` without naming each result. The mixed source saves
+3.69% and 3.83% over the revised C# on the two tokenizers. This compares
+coding choices for nine familiar tasks, without a new holdout.
+
+### Modeling existing projects
+
+The report's `modeled_subsets` covers the 511 nonempty subsets of these
+nine tasks in their original order. Only the full programs above were
+executed. For new projects the model includes XML and only the imports
+and helpers in use. It picks the shortest of the four original Hosting
+choices for each subset. For existing projects it counts only the added
+blocks, assuming the package, imports and both wrappers are already available.
+The two hand-edited programs stay outside this model.
+
+| Tasks per subset | Subsets | New project | Existing project |
+|---|---:|---:|---:|
+| 1 | 9 | 13.64% | 5.00% |
+| 3 | 84 | 14.44% | 5.04% |
+| 6 | 84 | 12.19% | 5.02% |
+| 9 | 1 | 11.11% | 5.03% |
+
+These are median savings on `o200k_base`. The subsets overlap heavily.
+Direct calls were shorter than two wrappers on eight of nine individual
+tasks. With both wrappers already present, the nine original C# blocks
+cost 557 tokens and the bindings cost 529. Counting only the blocks from
+the two hand-edited programs gives 485 versus 479. The latter comparison
+keeps the exact mixed source, including its one direct call to `CaptureAsync`.
 
 ## Measuring project builds
 
