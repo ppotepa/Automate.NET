@@ -1,0 +1,2 @@
+us east.sql current
+eu.sql drift

@@ -8,6 +8,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- `AutomateProcess.RunAsync` for inspecting nonzero exit codes and both untrimmed output streams from C# or compiled `.autocs`. Four offline Git examples exercise the API.
 - A fixed 100-task benchmark selection and a comparison tool that separates changed code and inputs from changes in the set of tasks.
 - Separate reports for default and opt-in syntax, shared helper costs and nine real process tasks bundled into one project per implementation.
 - Ten examples of running multiple Git commands with a concurrency limit and ordered results. The C# and extended variants share the same process helper.
@@ -133,6 +134,8 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Fixed
 
+- Foreground cancellation and timeouts now interrupt stream reads even after the direct child exits. Unsupported timer durations are rejected before launch. The C# helpers reject embedded NUL in the executable name or selected arguments.
+- Filtered benchmarks skip unrelated scenarios before reading their files. An unfinished scenario outside the fixed selection no longer blocks it.
 - Process arguments containing a literal `#` or braces in a quoted executable could change how the translator interpreted later C# directives and string literals. Disabled parallel bindings now report `AUTOCS001` at the source line.
 - A change to a binding or the case of a C# symbol could leave stale assemblies in the output directory on file systems with coarse timestamps. The package tests now force a timestamp collision and compare the actual assembly contents.
 - Incremental builds now recompile after removing a binding source, including the final `.autocs` file, even when the file system gives both builds the same modification time.

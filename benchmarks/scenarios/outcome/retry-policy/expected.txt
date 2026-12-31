@@ -1,0 +1,2 @@
+upload assets.ini retries=5
+publish.ini retries=3

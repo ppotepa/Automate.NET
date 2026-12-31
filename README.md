@@ -158,11 +158,13 @@ var head = await CaptureAsync("git", "log", "-1", "--format=%h");
 Console.WriteLine($"{branch} {head}");
 ```
 
+When an exit code has meaning, use [`RunAsync`](docs/AUTOCS.md#inspecting-nonzero-exits). It returns the exit code, elapsed time and both untrimmed text streams, even on a nonzero exit.
+
 Only run trusted projects. Compiled C# has the application's permissions. The `.auto` planner and CLI capability flags do not restrict it. See [syntax, packaging and limitations](docs/AUTOCS.md).
 
 ### How much source does the extension save?
 
-The [100-task comparison](benchmarks/README.md) checks program output before counting tokens. On `o200k_base`, C# with reusable helpers saved a median **12.04%** over standalone C#. The additional savings from syntax depended on the workload.
+The [fixed 100-task comparison](benchmarks/README.md#comparing-revisions) checks program output before counting tokens. On `o200k_base`, C# with reusable helpers saved a median **12.04%** over standalone C#. The additional savings from syntax depended on the workload.
 
 | Comparison with C# using the same helpers | Median savings per task | Shorter / equal / longer |
 |---|---:|---:|
@@ -170,6 +172,8 @@ The [100-task comparison](benchmarks/README.md) checks program output before cou
 | Standalone compiler with the experimental options | 2.94% | 69 / 23 / 8 |
 
 These are source counts, excluding setup. In a separate [project with nine process tasks](benchmarks/README.md#measuring-a-complete-project), the default extension saved **11.24%** over C# with helpers. That comparison counts the project file and shared code once. The result includes eliminating two wrapper functions. None of these measurements represents the entire cost of an agent session.
+
+The full suite also includes [four tasks that inspect exit codes](benchmarks/README.md#commands-with-nonzero-exits). Across all 104 tasks the helper library saved a median 13.87% over standalone C#. The default grammar saved an additional 0.00% at the median and the experimental options saved 2.67% over the helper baseline.
 
 ## Embed the engine in C#
 

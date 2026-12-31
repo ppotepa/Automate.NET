@@ -157,35 +157,49 @@ public sealed class RunProcess : IVerb<ProcessResult>, IRun, IWhat<ProcessSpec>,
 
     public async ValueTask<ProcessResult> ExecuteAsync(VerbExecutionContext context, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var startInfo = BuildStartInfo(_spec, _arguments, redirect: true);
         using var process = new System.Diagnostics.Process { StartInfo = startInfo };
-        var stopwatch = Stopwatch.StartNew();
-        Start(process, _spec.FileName);
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
         using CancellationTokenSource? timeout = _spec.Timeout is { } duration && duration > TimeSpan.Zero ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
         if (timeout is not null)
             timeout.CancelAfter(_spec.Timeout!.Value);
         CancellationToken token = timeout?.Token ?? cancellationToken;
+
+        var stopwatch = Stopwatch.StartNew();
+        Start(process, _spec.FileName);
+        using var output = process.StandardOutput;
+        using var error = process.StandardError;
+        var reads = Task.WhenAll(output.ReadToEndAsync(token), error.ReadToEndAsync(token));
         try
         {
             await process.WaitForExitAsync(token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (timeout is not null && timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
-            if (!process.HasExited)
-                process.Kill(true);
-            throw new ExecutionFailureException("AUTO-PROC-003", $"Process '{_spec.FileName}' exceeded its timeout.");
+            // Descendants can keep inherited pipes open after the direct child has exited.
+            string[] streams = await reads.WaitAsync(token).ConfigureAwait(false);
+            stopwatch.Stop();
+            return new(process.ExitCode, streams[0], streams[1], stopwatch.Elapsed);
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited)
-                process.Kill(true);
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch (Exception ex) when ((ex is InvalidOperationException or Win32Exception) && process.HasExited)
+            {
+                // The process exited between HasExited and Kill.
+            }
+            if (timeout is { IsCancellationRequested: true } && !cancellationToken.IsCancellationRequested)
+                throw new ExecutionFailureException("AUTO-PROC-003", $"Process '{_spec.FileName}' exceeded its timeout.");
             throw;
         }
-        await Task.WhenAll(stdout, stderr).ConfigureAwait(false);
-        stopwatch.Stop();
-        return new(process.ExitCode, stdout.Result, stderr.Result, stopwatch.Elapsed);
+        finally
+        {
+            // Closing a pipe can fault a pending read. Observe it without extending cancellation.
+            if (!reads.IsCompletedSuccessfully)
+                _ = reads.ContinueWith(static task => { _ = task.Exception; }, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
     }
     internal static void Start(System.Diagnostics.Process process, string fileName)
     {

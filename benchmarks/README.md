@@ -112,6 +112,17 @@ string for each argument. The runner appends `git-arguments.cs` to the C#
 call site for a standalone BCL program. The library comparison uses
 `Git(params string[] args)` and counts the shared helper separately.
 
+## Commands with nonzero exits
+
+Run `--group outcome` to compare a release scan, tag validation, reading
+optional configuration and comparing database schemas. Each task uses two
+isolated input sets. Standalone C# replaces the static hosting import with
+[`run-process.cs`](run-process.cs) for the exit code and both untrimmed
+streams. C# and extended C# call the same `AutomateProcess.RunAsync` method.
+Each extended program uses the CLI await experiment. The default grammar
+uses the C# call directly. The runner checks the application output for
+expected negative results, missing files and invalid configuration.
+
 ## Repeated process calls
 
 The `many` and `manycheck` tasks run a limited number of Git processes at

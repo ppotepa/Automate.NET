@@ -72,7 +72,7 @@ class Case:
         if self.directory is None:
             return [None]
         extra = sorted(path for path in (self.directory / "more").glob("*") if path.is_dir())
-        if self.group in WORKFLOW_GROUPS and not extra:
+        if self.group in (*WORKFLOW_GROUPS, "outcome") and not extra:
             raise ValueError(f"{self.directory} needs a second input set")
         if self.group == "brief" and len(extra) < 2:
             raise ValueError(f"{self.directory} needs at least three input sets")
@@ -130,34 +130,43 @@ def scenario(folder):
     elif folder.parent.name in MANY_GROUPS:
         standalone = library + "\n\n" + read(HERE / "git-each.cs")
         setup = read(HERE / "git-each-helper.cs")
+    elif folder.parent.name == "outcome":
+        body = library.removeprefix("using static Automate.NET.Hosting.AutomateProcess;").lstrip()
+        standalone = body + "\n\n" + read(HERE / "run-process.cs")
     else:
         standalone = read(folder / "standalone.cs")
     code = dict(standalone=standalone, library=library, compact=read(folder / "compact.autocs"))
     return Case(folder.parent.name, code, helpers=(setup,) if setup else (), directory=folder, **common)
 
 
-def load_cases(groups):
-    cases = {f.stem: original_case(f) for f in sorted((HERE / "cases").glob("*.cs"))}
+def load_cases(groups, manifest=None):
+    selected = None
+    if manifest is not None:
+        ids = read(manifest).splitlines()
+        selected = set(ids)
+        if len(ids) != 100 or len(selected) != 100:
+            raise ValueError(f"{manifest} must name exactly 100 distinct tasks")
+    cases = {}
+    for path in sorted((HERE / "cases").glob("*.cs")):
+        if selected is not None and path.stem not in selected:
+            continue
+        if groups and ("Process" if path.with_suffix(".autocs").exists() else "Control") not in groups:
+            continue
+        cases[path.stem] = original_case(path)
     for path in sorted((HERE / "scenarios").glob("*/*")):
         if path.is_dir() and not path.name.startswith("."):
             key = f"{path.parent.name}.{path.name}"
+            if (selected is not None and key not in selected) or (groups and path.parent.name not in groups):
+                continue
             if key in cases or not all(p.replace("-", "").isalnum() for p in (path.parent.name, path.name)):
                 raise ValueError(f"Bad or duplicate scenario key {key}")
             cases[key] = scenario(path)
     unknown = set(groups) - {case.group for case in cases.values()}
     if unknown:
         raise ValueError(f"Unknown groups: {sorted(unknown)}")
-    return {k: v for k, v in cases.items() if not groups or v.group in groups}
-
-
-def reference_cases(cases, manifest=HERE / "reference.txt"):
-    ids = read(manifest).splitlines()
-    if len(ids) != 100 or len(set(ids)) != 100:
-        raise ValueError(f"{manifest} must name exactly 100 distinct tasks")
-    missing = set(ids) - cases.keys()
-    if missing:
+    if selected is not None and (missing := selected - cases.keys()):
         raise ValueError(f"Missing reference tasks: {sorted(missing)}")
-    return {key: case for key, case in cases.items() if key in ids}
+    return cases
 
 
 def fingerprints(case):
@@ -267,7 +276,7 @@ def verify_fixture(binary, cli, name, case, temp, fixture):
                 shutil.copytree(inputs, cwd, dirs_exist_ok=True)
         if variant == "auto":
             result = run("dotnet", cli, "run", case.script)
-        elif case.group in ARGUMENT_GROUPS + MANY_GROUPS + ("brief",):
+        elif case.group in ARGUMENT_GROUPS + MANY_GROUPS + ("brief", "outcome"):
             env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
             env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                        GIT_CEILING_DIRECTORIES=str(cwd.parent))
@@ -463,9 +472,7 @@ def main():
     os.environ.setdefault("TIKTOKEN_CACHE_DIR", str(root / "benchmarks" / "tiktoken"))
     os.environ["DOTNET_NOLOGO"] = "1"
     os.environ["GIT_OPTIONAL_LOCKS"] = "0"
-    cases = load_cases(args.group)
-    if args.reference:
-        cases = reference_cases(cases)
+    cases = load_cases(args.group, HERE / "reference.txt" if args.reference else None)
     references = []
     if any("domain" in case.code for case in cases.values()):
         git = (args.git_library or bins / "Automate.NET.Git/release/Automate.NET.Git.dll").resolve()

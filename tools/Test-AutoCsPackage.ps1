@@ -47,7 +47,15 @@ try {
   </Target>
 </Project>
 "@ | Set-Content -LiteralPath (Join-Path $project 'Smoke.csproj')
-    'Console.WriteLine($"{Extra.Tag} {await Probe.GetVersion()}");' | Set-Content -LiteralPath (Join-Path $project 'Regular.cs')
+    @'
+using static Automate.NET.Hosting.AutomateProcess;
+
+var result = await RunAsync("dotnet", "--version");
+var version = await Probe.GetVersion();
+if (!result.IsOk || !version.EndsWith(result.StdOut.Trim()) || result.StdOut.Length == 0)
+    throw new Exception("Process results disagree.");
+Console.WriteLine($"{Extra.Tag} {version}");
+'@ | Set-Content -LiteralPath (Join-Path $project 'Regular.cs')
     $first = Join-Path $project 'Program.autocs'
     @'
 #if DEMO && SECOND && NET8_0_OR_GREATER
@@ -178,7 +186,8 @@ static class Extra { public const string Tag = "v1"; }
         Assert-ConsumerBuild "v1 $sdk"
         Rename-Item -LiteralPath $source -NewName 'Program.disabled'
         $log = dotnet build @consumerArgs 2>&1 | Out-String
-        if (!$LASTEXITCODE -or $log -notmatch 'Regular\.cs\(1,\d+\).*error CS0103') {
+        $symbol = if ($source -eq $second) { 'Extra' } else { 'Probe' }
+        if (!$LASTEXITCODE -or $log -notmatch "Regular\.cs\(\d+,\d+\).*error CS0103.*\b$symbol\b") {
             throw "Expected a missing symbol after removing $source. $log"
         }
         if ($source -eq $second) {

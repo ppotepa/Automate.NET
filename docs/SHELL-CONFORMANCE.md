@@ -18,7 +18,8 @@ keeping the canonical syntax as simple English sentences.
 | Exit-code result | Complete |
 | Working-directory request model | Complete |
 | Environment override request model | Complete |
-| Cancellation and process-tree termination | Complete |
+| Cancellation of foreground execution and stream reads | Supported |
+| Process-tree termination | Best effort while the direct child is running |
 | Process execution capability | Complete |
 | Safe process planning | Complete |
 | Verbose process events | Complete |
@@ -27,6 +28,12 @@ keeping the canonical syntax as simple English sentences.
 | Background jobs | Complete |
 | Interactive shell session | Deferred beyond 0.2 |
 | History, completion and prompt | Deferred beyond 0.2 |
+
+Cancellation and timeouts cover waiting for the foreground process and reading
+its redirected output. If the direct child is still running, the runner requests
+termination of its process tree. A descendant can outlive its parent and keep
+the inherited streams open. The runner stops waiting when cancelled, but cannot
+use an exited parent to terminate that descendant.
 
 ## Canonical syntax
 

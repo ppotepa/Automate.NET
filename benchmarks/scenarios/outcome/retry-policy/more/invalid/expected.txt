@@ -1,0 +1,2 @@
+fetch.ini retries=invalid
+notify.ini retries=0

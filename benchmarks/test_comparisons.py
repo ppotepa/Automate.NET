@@ -12,20 +12,33 @@ import run
 
 class ComparisonTests(unittest.TestCase):
     def test_reference_is_fixed_and_rejects_missing_or_duplicate_ids(self):
-        cases = run.load_cases([])
-        cases["unrelated"] = run.Case("extra", {})
-        selected = run.reference_cases(cases)
+        selection = run.HERE / "reference.txt"
+        selected = run.load_cases([], selection)
         self.assertEqual(len(selected), 100)
         self.assertEqual(sum(len(case.fixtures()) for case in selected.values()), 114)
-        self.assertNotIn("unrelated", selected)
-        del cases[next(iter(selected))]
-        with self.assertRaisesRegex(ValueError, "Missing reference tasks"):
-            run.reference_cases(cases)
+        self.assertFalse(any(case.group == "outcome" for case in selected.values()))
         with tempfile.TemporaryDirectory() as temp:
             manifest = Path(temp) / "ids"
             manifest.write_text("unrelated\n" * 100)
             with self.assertRaisesRegex(ValueError, "distinct"):
-                run.reference_cases(cases, manifest)
+                run.load_cases([], manifest)
+            manifest.write_text("\n".join([*list(selected)[1:], "removed-task"]))
+            with self.assertRaisesRegex(ValueError, "Missing reference tasks"):
+                run.load_cases([], manifest)
+
+    def test_unselected_scenarios_are_never_loaded(self):
+        original = run.scenario
+
+        def guarded(path):
+            if path.parent.name == "outcome":
+                raise ValueError("unfinished")
+            return original(path)
+
+        with patch.object(run, "scenario", guarded):
+            run.load_cases([], run.HERE / "reference.txt")
+            run.load_cases(["json"])
+            with self.assertRaisesRegex(ValueError, "unfinished"):
+                run.load_cases([])
 
     def test_hashes_include_all_inputs_expected_bytes_and_shared_code(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -49,6 +49,32 @@ var summary = await global::Automate.NET.Hosting.AutomateProcess.CaptureAsync("g
 - For cancellation, call `AutomateProcess.CaptureAsync(fileName, cancellationToken, arguments)`. For host policies, call `AutomateProcess.CaptureAsync(services, spec, cancellationToken)` with a configured host and a `ProcessSpec`. Use the `Automate.NET.Hosting` namespace.
 - The short form uses trusted defaults. Any compiled program can call the BCL directly. The `.auto` planner and capability flags cannot restrict arbitrary C#.
 
+### Inspecting nonzero exits
+
+Use the hosting API directly when exit codes carry information. For example,
+Git returns 1 for differences between two files.
+
+```csharp
+using static Automate.NET.Hosting.AutomateProcess;
+
+var diff = await RunAsync("git", "-c", "core.autocrlf=false", "diff", "--no-index", "--quiet", "--", "old.sql", "new.sql");
+Console.WriteLine(diff.ExitCode switch
+{
+    0 => "Same",
+    1 when diff.StdErr.Length == 0 => "Different",
+    _ => "Could not compare"
+});
+```
+
+`RunAsync` returns the existing `ProcessResult` with `ExitCode`, `IsOk`,
+`Duration` and both untrimmed text streams (`StdOut` and `StdErr`). It has
+the same cancellation and host overloads as `CaptureAsync`. A nonzero
+exit completes the observed operation successfully and leaves the decision
+to the caller. A launch failure still raises `AUTO-PROC-002`, a process
+timeout raises `AUTO-PROC-003` and a host timeout raises `AUTO-RUN-021`.
+Cancellation also stops waiting on inherited pipes. See the [limits on
+terminating descendants](SHELL-CONFORMANCE.md#current-contract).
+
 ### Testing variable arguments
 
 The standalone compiler accepts `--experimental-arguments` for one string variable per argument.

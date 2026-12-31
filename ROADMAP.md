@@ -183,11 +183,23 @@ The original 30 tasks retained exactly the same counts on both tokenizers. On `o
 
 ### Cycle 16 — commands with meaningful nonzero exit codes
 
-- [ ] 46. Let trusted C# callers inspect status and both output streams. Preserve the behavior of capture bindings and host policies.
-- [ ] 47. Exercise success, expected negative results, launch failure, timeout, cancellation and authorization.
-- [ ] 48. Compare four process tasks with multiple inputs against BCL implementations and the same library in extended C#. Report the original 100 separately.
+- [x] 46. Let trusted C# callers inspect status and both output streams. Preserve the behavior of capture bindings and host policies.
+- [x] 47. Exercise success, expected negative results, launch failure, timeout, cancellation and authorization.
+- [x] 48. Compare four process tasks with multiple inputs against BCL implementations and the same library in extended C#. Report the original 100 separately.
 
 Expect the typed result to eliminate repeated process and stream handling. The existing await shorthand is unlikely to clear 10% against that API. Keep syntax unchanged and compare policies, exit codes and stream contents explicitly.
+
+On the four new tasks, `RunAsync` saved 55.43% against standalone C# at the median and the experimental await binding saved another 2.11%. The cross-check gave 54.62% and 2.13%. All 100 common tasks retained their counts. Across 104 tasks and 122 input sets the median savings over helpers reached 2.67% with the experimental options and remained zero with the default grammar.
+
+Testing exposed two runtime issues. A descendant holding a pipe could delay cancellation beyond the parent's exit. Also, a timeout beyond the timer's range could fail after process launch. Both regression tests failed on the earlier implementation. The runner now cancels pending reads and initializes the timer before launch. Descendants can outlive an exited parent.
+
+### Cycle 17 — measure adoption in projects that already use C#
+
+- [ ] 49. Verify unchanged C# translation across tracked application, test and sample sources with Debug and Release symbols. Force the lexical path even in files without bindings.
+- [ ] 50. Add direct calls to the hosting library as an alternative to the C# wrappers in the nine-task project. Check output in real projects.
+- [ ] 51. Measure how the result changes with the number of tasks, one-time wrapper costs and an existing project. Keep modeled subsets separate from executed programs.
+
+Expect direct calls to be cheaper than wrappers for one short task. In a project where both the wrappers and package references are already present, predict less than 10% savings from the bindings alone. Use all 511 nonempty subsets of the original nine tasks for the source-size model, with the same task order and two tokenizers. Compile the full projects and compare their output before interpreting any source estimates. Leave the grammar unchanged.
 
 ## Status legend
 
