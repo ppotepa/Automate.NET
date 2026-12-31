@@ -1,0 +1,6 @@
+team := $git config --file "issue settings.ini" --get issue.team;
+number := $git config --file "issue settings.ini" --get issue.number;
+urgent := $git config --file "issue settings.ini" --type=bool --get issue.urgent;
+
+var priority = urgent.Trim() == "true" ? "urgent" : "normal";
+await Console.Out.WriteLineAsync($"{team.Trim()} #{number.Trim()} {priority}");

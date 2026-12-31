@@ -182,6 +182,8 @@ Using `await` directly in C# expressions matched the original extension's token 
 
 The full suite also includes [four tasks that inspect exit codes](benchmarks/README.md#commands-with-nonzero-exits). Across all 104 tasks the helper library saved a median 13.87% over standalone C#. The default grammar saved an additional 0.00% at the median and the experimental options saved 2.67% over the helper baseline.
 
+A separate [three-author exercise](benchmarks/briefs/rotation/README.md) used the default package. Only one of the three tasks used new syntax. The other two illustrate how formatting and validation choices can change token counts even in ordinary C#.
+
 ## Embed the engine in C#
 
 Reference [`Automate.NET.Hosting`](src/Hosts/Automate.NET.Hosting/Automate.NET.Hosting.csproj) from a .NET 8 console project with implicit usings enabled. The following program runs the same `title.auto` script with a host that grants only file reads.

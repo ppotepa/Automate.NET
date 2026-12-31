@@ -215,13 +215,23 @@ With the same 20 commands in the same order, inline C# equaled the original bind
 
 Comparing a fresh Windows clone with the working copy detected line-ending differences in 228 input and expected-output files covering 64 tasks. The token counts were unchanged. Pin text fixtures to LF and keep byte-exact disk expectations outside Git's newline conversion.
 
-### Next cycle — test a fresh assignment
+### Cycle 19 — test a fresh assignment
 
 - [ ] 55. Freeze three previously unseen automation briefs, expected files and failure cases before assigning authors. Include a task where the BCL already provides a short solution.
-- [ ] 56. Rotate authors between standalone C#, C# with libraries and the default package. Allow inline calls and existing helpers in both library arms. Record the first submission, repairs and test results for each task.
-- [ ] 57. Repeat the fixed 100, compare reports by task ID and report the new tasks separately. Record the cost of instructions, tool calls and repairs when usage data is available. Label source-only comparisons explicitly.
+- [x] 56. Rotate authors between standalone C#, C# with libraries and the default package. Allow inline calls and existing helpers in both library arms. Record the first submission, repairs and test results for each task.
+- [x] 57. Repeat the fixed 100, compare reports by task ID and report the new tasks separately. Record the cost of instructions, tool calls and repairs when usage data is available. Label source-only comparisons explicitly.
 
 Start with the [reproduction commands](benchmarks/README.md#comparing-revisions). The primary question is whether a small source saving persists on unfamiliar projects once the cost of teaching and correcting the syntax is included.
+
+In the [rotating exercise](benchmarks/briefs/rotation/README.md), all nine first submissions passed three inputs each. Source totals were 499, 305 and 289 on `o200k_base`. Only the Git task used bindings, costing 92 tokens against 119 with a C# helper. Ordinary C# in the other two extended submissions was three tokens shorter and fourteen tokens longer respectively. End-to-end usage data was unavailable. The size of an agent session remains an open question.
+
+Item 55 is partial. The nine input sets were fixed before distribution and included empty results. They did not include a failing command. Review also exposed an untested tie in the ordering task. An additional input now exercises that case without changing the original inputs or submissions. The next assignment should freeze failing inputs as well as successful outputs before coding begins.
+
+### Next cycle — compare failure handling
+
+- [ ] 58. Freeze missing configuration, invalid data and command failures with explicit expected exit codes, stdout, stderr and file changes. Include successful controls.
+- [ ] 59. Compare the same contracts in C# and default extended C# using the typed process API where nonzero results are meaningful.
+- [ ] 60. Repeat the reference selection, count source and repairs separately, and check whether any savings persist after matching error behavior.
 
 ## Status legend
 

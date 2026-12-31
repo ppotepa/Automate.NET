@@ -11,6 +11,19 @@ import run
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_rotation_uses_the_default_compiler_and_independent_inputs(self):
+        rotation = run.load_rotation()
+        self.assertEqual(len(rotation), 3)
+        self.assertFalse(rotation.keys() & run.load_cases([]).keys())
+        with tempfile.TemporaryDirectory() as temp:
+            for name, case in rotation.items():
+                self.assertEqual(len(case.fixtures()), 4 if name == "rotation.stock" else 3)
+                with patch.object(run, "run") as invoke, patch.object(run, "matches_default", return_value=True):
+                    run.prepare(Path(temp), "compiler", name, case)
+                    command = invoke.call_args.args
+                    self.assertEqual(len(command), 4)
+                    self.assertEqual(case.default_variants, {"compact"})
+
     def test_reference_is_fixed_and_rejects_missing_or_duplicate_ids(self):
         selection = run.HERE / "reference.txt"
         selected = run.load_cases([], selection)

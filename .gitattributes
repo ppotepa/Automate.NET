@@ -6,6 +6,11 @@
 benchmarks/scenarios/**/input/** text=auto eol=lf
 benchmarks/scenarios/**/expected.txt text eol=lf
 benchmarks/scenarios/**/expected-files/** -text
+benchmarks/briefs/rotation/**/input/** text=auto eol=lf
+benchmarks/briefs/rotation/**/expected.txt text eol=lf
+benchmarks/briefs/rotation/**/expected-files/** -text
+# These inputs deliberately include blank lines and trailing spaces for trimming.
+benchmarks/briefs/rotation/alerts/**/alerts.txt whitespace=-blank-at-eol,-blank-at-eof
 
 ###############################################################################
 # Set default behavior for command prompt diff.

@@ -172,6 +172,12 @@ plus the source of the three programs. It does not measure total agent cost.
 The participants already knew this project and each role had a different
 author. These tasks illustrate the effect of implementation choices.
 
+The [second exercise](briefs/rotation/README.md) rotates the authors and
+uses the default grammar. Run it with `--rotation`. The three fresh tasks,
+nine original input sets and one additional sorting check go to
+`benchmarks/rotation/` in the artifacts directory.
+They stay separate from the main and reference suites.
+
 ## Measuring a complete project
 
 After packing the solution, run `python -B benchmarks/project_compare.py --feed "$FEED" --artifacts-path "$ARTIFACTS"`.

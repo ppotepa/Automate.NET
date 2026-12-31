@@ -74,7 +74,7 @@ class Case:
         extra = sorted(path for path in (self.directory / "more").glob("*") if path.is_dir())
         if self.group in (*WORKFLOW_GROUPS, "outcome") and not extra:
             raise ValueError(f"{self.directory} needs a second input set")
-        if self.group == "brief" and len(extra) < 2:
+        if self.group in ("brief", "rotation") and len(extra) < 2:
             raise ValueError(f"{self.directory} needs at least three input sets")
         return [self.directory, *extra]
 
@@ -137,6 +137,12 @@ def scenario(folder):
         standalone = read(folder / "standalone.cs")
     code = dict(standalone=standalone, library=library, compact=read(folder / "compact.autocs"))
     return Case(folder.parent.name, code, helpers=(setup,) if setup else (), directory=folder, **common)
+
+
+def load_rotation():
+    # Keep the independent first submissions out of the main corpus.
+    root = HERE / "briefs" / "rotation"
+    return {f"rotation.{task}": scenario(root / task) for task in ("alerts", "stock", "ticket")}
 
 
 def load_cases(groups, manifest=None):
@@ -212,7 +218,9 @@ def prepare(directory, compiler, name, case):
         if variant in ("compact", "extended"):
             source = output.with_suffix(".autocs")
             source.write_text(case.source(variant), encoding="utf-8")
-            if case.group in PAIR_GROUPS:
+            if case.group == "rotation":
+                flags = []
+            elif case.group in PAIR_GROUPS:
                 flags = ["--experimental-pair"]
             elif case.group in ARGUMENT_GROUPS:
                 flags = ["--experimental-arguments"]
@@ -276,7 +284,7 @@ def verify_fixture(binary, cli, name, case, temp, fixture):
                 shutil.copytree(inputs, cwd, dirs_exist_ok=True)
         if variant == "auto":
             result = run("dotnet", cli, "run", case.script)
-        elif case.group in ARGUMENT_GROUPS + MANY_GROUPS + ("brief", "outcome"):
+        elif case.group in ARGUMENT_GROUPS + MANY_GROUPS + ("brief", "outcome", "rotation"):
             env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
             env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                        GIT_CEILING_DIRECTORIES=str(cwd.parent))
@@ -400,6 +408,9 @@ def report(cases, output):
                          f"{median['standalone']:+.2f}% | {median['library']:+.2f}% | "
                          f"{stats['wins']} | {stats['shortest_tokens']} |")
             print(name, group, stats["n"], median)
+        if all(case.group == "rotation" for case in cases.values()):
+            lines.extend(["", "Rotation uses the default translator. The CLI experiments row repeats "
+                          "the same programs without enabling any flags. Changes include differences in coding style."])
         results[name]["profiles"] = costs.profiles(cases, rows, count)
         lines.extend(costs.markdown(results[name]["profiles"]))
         authoring = authoring_comparison(rows, count)
@@ -455,6 +466,7 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--group", action="append", default=[], help="Select a category. Repeat for multiple categories.")
     selection.add_argument("--reference", action="store_true", help="Run the original 100 tasks listed in reference.txt.")
+    selection.add_argument("--rotation", action="store_true", help="Run the independent rotating-author exercise without CLI experiments.")
     args = parser.parse_args()
     root = args.artifacts_path.resolve()
     if root.is_relative_to(REPO):
@@ -462,7 +474,8 @@ def main():
     bins = root / "bin"
     compiler = (args.compiler or bins / "Automate.NET.Compiler/release/Automate.NET.Compiler.dll").resolve()
     cli = (args.cli or bins / "Automate.NET.Cli/release/automate.dll").resolve()
-    output = root / "benchmarks" / ("reference" if args.reference else "filtered" if args.group else "")
+    subset = "rotation" if args.rotation else "reference" if args.reference else "filtered" if args.group else ""
+    output = root / "benchmarks" / subset
     output.mkdir(parents=True, exist_ok=True)
     for artifact in ("report.md", "report.json"):
         (output / artifact).unlink(missing_ok=True)
@@ -472,7 +485,10 @@ def main():
     os.environ.setdefault("TIKTOKEN_CACHE_DIR", str(root / "benchmarks" / "tiktoken"))
     os.environ["DOTNET_NOLOGO"] = "1"
     os.environ["GIT_OPTIONAL_LOCKS"] = "0"
-    cases = load_cases(args.group, HERE / "reference.txt" if args.reference else None)
+    if args.rotation:
+        cases = load_rotation()
+    else:
+        cases = load_cases(args.group, HERE / "reference.txt" if args.reference else None)
     references = []
     if any("domain" in case.code for case in cases.values()):
         git = (args.git_library or bins / "Automate.NET.Git/release/Automate.NET.Git.dll").resolve()
