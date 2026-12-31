@@ -213,6 +213,8 @@ This is a follow-up to the project model, prompted by a reviewer's working C# ex
 
 With the same 20 commands in the same order, inline C# equaled the original binding project's 624 tokens. A mixed program used 601, saving 3.69%. The cross-check gave 600 versus 577, saving 3.83%. For the exact hand-edited task blocks alone, the difference was 485 versus 479 on `o200k_base`. Keep the library as the common API. There is no evidence here to promote another compiler option.
 
+Comparing a fresh Windows clone with the working copy detected line-ending differences in 228 input and expected-output files covering 64 tasks. The token counts were unchanged. Pin text fixtures to LF and keep byte-exact disk expectations outside Git's newline conversion.
+
 ### Next cycle — test a fresh assignment
 
 - [ ] 55. Freeze three previously unseen automation briefs, expected files and failure cases before assigning authors. Include a task where the BCL already provides a short solution.

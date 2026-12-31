@@ -135,6 +135,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ### Fixed
 
+- Benchmark text fixtures use LF on fresh Windows and Linux checkouts so Git line-ending preferences do not change their reported hashes.
 - Foreground cancellation and timeouts now interrupt stream reads even after the direct child exits. Unsupported timer durations are rejected before launch. The C# helpers reject embedded NUL in the executable name or selected arguments.
 - Filtered benchmarks skip unrelated scenarios before reading their files. An unfinished scenario outside the fixed selection no longer blocks it.
 - Process arguments containing a literal `#` or braces in a quoted executable could change how the translator interpreted later C# directives and string literals. Disabled parallel bindings now report `AUTOCS001` at the source line.

@@ -3,6 +3,8 @@
 ###############################################################################
 * text=auto
 *.sh text eol=lf
+benchmarks/scenarios/**/input/** text=auto eol=lf
+benchmarks/scenarios/**/expected.txt text eol=lf
 benchmarks/scenarios/**/expected-files/** -text
 
 ###############################################################################

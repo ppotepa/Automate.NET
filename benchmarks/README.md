@@ -60,8 +60,10 @@ each report for results with the default build package.
 New reports record SHA-256 hashes of the assembled sources after the same
 normalization as the runner. Isolated scenarios also record a hash of
 relative paths and exact bytes under `input/`, `expected-files/` and
-`expected.txt` across all input sets. Check line endings when comparing
-different checkouts. Live Git and SDK inputs, package versions and the
+`expected.txt` across all input sets. Git checks out text inputs and
+expected console output with LF on both platforms. Expected disk output
+keeps its exact bytes. When comparing an older checkout, check line endings
+before interpreting a changed fixture hash. Live Git and SDK inputs, package versions and the
 toolchain are outside these hashes. Older reports allow count comparisons
 only where these fields are missing.
 
